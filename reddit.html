@@ -303,6 +303,13 @@ main{max-width:1320px;margin:0 auto;padding:20px 18px 80px}
 .qf.r{background:rgba(28,37,43,.08);color:#1C252B}.qf.a{background:rgba(182,157,128,.20);color:#382E22}.qf.g{background:rgba(182,157,128,.28);color:#675F51}
 .note{font-size:11.5px;font-weight:600;margin-top:8px;padding:7px 10px;border-radius:9px}
 .note.w{background:rgba(182,157,128,.20);color:#382E22}
+.where-else{margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:var(--s1);font-size:12.5px}
+.where-else .we-h{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.where-else .we-h svg{width:14px;height:14px}
+.where-else .we-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 6px;border-radius:8px}
+.where-else .we-r[onclick]:hover{background:rgba(182,157,128,.16)}
+.xf-rep{font-size:12.5px;margin-top:8px}
+.xf-rep + .note,.xf-rep ~ .note{margin-top:6px}
 .note.i{background:rgba(168,172,171,.26);color:#595959}
 .note.b{background:rgba(28,37,43,.08);color:#1C252B}
 .note.g{background:var(--s2);color:var(--ink2)}
@@ -2480,7 +2487,7 @@ function vToday(){
   var headM='<div class="lh-m"><span class="lbl">Filter</span>'+stSel+(admin?vaSel:'')+'</div>';
   var any=(TD.stg!=='all' || (admin && TD.va!=='all') || TD.m!=='all' || TD.q);
   if(!rows.length) out=['<div class="lr-empty">Nothing matches these filters.'+(any?' <button class="btn sm sec" onclick="TD.stg=\'all\';TD.m=\'all\';TD.q=\'\';'+(admin?'TD.va=\'all\';':'')+'renderView()">Clear filters</button>':'')+'</div>'];
-  return h+'<div class="lt">'+head+headM+out.join('')+'</div>';
+  return h+(TD.q.trim()?whereElseHtml(TD.q, rows):'')+'<div class="lt">'+head+headM+out.join('')+'</div>';
 }
 /* "WHY DON'T I SEE HER ACCOUNTS?" (owner, Oct 5) — when the owner filters Today to one VA, the board
    shows that VA's live accounts on THIS base only. Three things hide accounts from that view, and each
@@ -4430,6 +4437,49 @@ function cleanHandle(h){ return String(h||'').trim().replace(/^(https?:\/\/)?((w
 var HOLD_WORDS={ hi:1, hello:1, hey:1, team:1, please:1, pls:1, kindly:1, hold:1, these:1, this:1, that:1, the:1, and:1, for:1, all:1, are:1, can:1, you:1, your:1, our:1, need:1, needs:1, put:1, following:1, below:1, list:1, accounts:1, account:1, thanks:1, thank:1, archive:1, release:1, now:1, asap:1, until:1, further:1, notice:1, from:1, with:1, them:1, they:1, also:1, here:1, usernames:1, username:1, users:1, user:1, reddit:1, alts:1, alt:1, phone:1, phones:1, jailbroken:1, vysor:1, blaze:1 };
 function parseHandles(text){ var seen={}, out=[]; String(text||'').split(/[\s,;|]+/).forEach(function(t){ var explicit=/reddit\.com\/(u|user)\/|^\/?u\/|^@/i.test(String(t).trim()); var h=cleanHandle(t); if(!h || h.length<3 || seen[h]) return; if(!explicit && HOLD_WORDS[h] && !/[0-9_-]/.test(h)) return; seen[h]=1; out.push(h); }); return out; }   // plain English words in a pasted message are not usernames; u/ @ and links always are
 function matchHandles(list, rows){ var by={}; (rows||[]).forEach(function(r){ var k=cleanHandle(r.handle); if(k && (!by[k] || isDead(by[k]))) by[k]=r; }); var hit=[], miss=[]; list.forEach(function(h){ if(by[h]) hit.push(by[h]); else miss.push(h); }); return { hit:hit, miss:miss }; }
+/* ── WHERE IS THIS ACCOUNT? (Nov 30, Jeth: "the leads paste 10 usernames and only 8 show; adding the 2 says it is already on the base") ──
+   Nothing was lost. 768 of the base's 1,732 accounts are banned, archived or on hold, and those are kept off the boards; a VA
+   also only sees their own. The transfer box dropped banned and unknown names without a word, and "Log new account" answered
+   "already on this base" without saying where. The tool now SAYS where an account is instead of leaving it out:
+   · whereFind(h)   every row with that username, live ones first          · whereWhy(r)   one line: state, who has it, since when
+   · whereElse(q)   matches for a search that the list on screen is not showing (VAs: exact username only — they do not browse
+                    other VAs' accounts)                                     · nearHandles() usernames one or two characters off */
+function whereFind(h){ h=cleanHandle(h); if(!h) return []; var out=[], seen={};
+  holdPool().concat(ROWS||[]).forEach(function(r){ if(r && !seen[r.id] && cleanHandle(r.handle)===h){ seen[r.id]=1; out.push(r); } });
+  return out.sort(function(a,b){ return (isDead(a)-isDead(b)) || (isParked(a)-isParked(b)); }); }
+function whereState(r){ return isDead(r)?'banned':(r.status==='archived'?'archived':(r.status==='onhold'?'on hold':'live')); }
+function whereWhy(r){
+  var ow=owner(r), who=ow?(ow===myId()?'you':vaName(ow)+(isGone(ow)?' (deactivated)':'')):'nobody', st=whereState(r), pk=parkOf(r), d=null;
+  try{ d=r.ended_at?parseTs(r.ended_at):null; }catch(e){}
+  if(st==='banned') return 'Banned'+(d?' '+fmtD(d):'')+' · was with '+who;
+  if(st==='archived') return 'Archived'+(pk.client?' for '+pk.client:'')+' · with '+who;
+  if(st==='on hold') return 'On hold'+(pk.client?' for '+pk.client:'')+' · with '+who;
+  return stageMeta(r.status).n+' · with '+who;
+}
+function whereHid(r){ var me=myId(); if(isDead(r)) return 'banned accounts are off the boards'; if(isParked(r)) return 'parked accounts are off the boards';
+  if(!isAdmin() && owner(r)!==me && worksFor(r)!==me) return 'on their board, not yours'; return 'hidden by the filters above'; }
+function whereElse(q, shown, limit){
+  var hq=cleanHandle(q); if(hq.length<3) return [];
+  var on={}; (shown||[]).forEach(function(r){ on[r.id]=1; });
+  var wide=isAdmin()||canXfer(), out=[], seen={};
+  holdPool().forEach(function(r){ if(!r || on[r.id] || seen[r.id]) return; var k=cleanHandle(r.handle); if(wide?(k.indexOf(hq)>=0):(k===hq)){ seen[r.id]=1; out.push(r); } });
+  out.sort(function(a,b){ return (cleanHandle(a.handle)===hq?0:1)-(cleanHandle(b.handle)===hq?0:1) || (isDead(a)-isDead(b)) || String(a.handle).localeCompare(String(b.handle)); });
+  return out.slice(0, limit||7);
+}
+function whereElseHtml(q, shown){
+  var L=whereElse(q, shown, 7); if(!L.length) return '';
+  var can=isAdmin(), me=myId();
+  return '<div class="where-else"><div class="we-h">'+IC.search+'<b>'+(L.length>6?'More':L.length+' more')+' on the base that this list is not showing</b><span class="muted">— nothing is missing, these are just off this view:</span></div>'+
+    L.slice(0,6).map(function(r){ var sm=stageMeta(r.status);
+      return '<div class="we-r"'+((can||owner(r)===me)?' onclick="openRec(\''+jsq(r.id)+'\')" style="cursor:pointer" title="Open its record"':'')+'><b>'+esc(r.handle)+'</b><span class="pill" style="background:'+sm.c+'18;color:'+sm.c+'">'+esc(sm.n)+'</span><span class="muted">'+esc(whereWhy(r))+' · '+esc(whereHid(r))+'</span></div>'; }).join('')+
+    (L.length>6?'<div class="muted" style="font-size:11.5px;margin-top:4px">…and more — type more of the username.</div>':'')+'</div>';
+}
+function _lev(a,b,max){ if(a===b) return 0; var la=a.length, lb=b.length; if(Math.abs(la-lb)>max) return max+1; var prev=[], i, j; for(j=0;j<=lb;j++) prev[j]=j;
+  for(i=1;i<=la;i++){ var cur=[i], best=i; for(j=1;j<=lb;j++){ var c=Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a.charCodeAt(i-1)===b.charCodeAt(j-1)?0:1)); cur[j]=c; if(c<best) best=c; } if(best>max) return max+1; prev=cur; }
+  return prev[lb]; }
+function nearHandles(h, pool, n){ h=cleanHandle(h); if(h.length<4) return []; var max=h.length<=6?1:2, flat=h.replace(/[_-]/g,''), out=[], seen={};
+  (pool||[]).forEach(function(r){ var k=cleanHandle(r&&r.handle); if(!k || k===h || seen[k]) return; var d=(k.replace(/[_-]/g,'')===flat)?0.5:_lev(h,k,max); if(d<=max){ seen[k]=1; out.push({ r:r, d:d+(isDead(r)?0.2:0) }); } });
+  out.sort(function(a,b){ return a.d-b.d; }); return out.slice(0,n||2).map(function(x){ return x.r; }); }
 function clientNames(){ var s={}; holdPool().forEach(function(r){ var c=parkOf(r).client; if(c) s[c]=1; }); try{ JSON.parse(localStorage.getItem('rc_clients')||'[]').forEach(function(c){ s[c]=1; }); }catch(e){} return Object.keys(s).sort(); }
 function rememberClient(c){ if(!c) return; try{ var L=JSON.parse(localStorage.getItem('rc_clients')||'[]'); if(L.indexOf(c)<0) L.push(c); localStorage.setItem('rc_clients', JSON.stringify(L.slice(-30))); }catch(e){} }
 async function apiPost(body){ if(body && /^pa_/.test(body.action||'')) _rowsSig={}; var r=await fetch(API, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=UTF-8' }, body:JSON.stringify(body) }); return await r.json(); }
@@ -6226,7 +6276,7 @@ function newAccount(){
     '<div class="md-b">'+
       '<div class="seg" style="margin-bottom:14px"><button id="na-s0" class="on" onclick="naSeed(false)">Just created</button><button id="na-s1" onclick="naSeed(true)">Already existing account</button></div>'+
       '<div class="fld"><label>SOP</label><div class="seg" id="na-sop"><button type="button" class="on" data-s="std" onclick="naSop(this)">Original SOP (ladder)</button>'+(SX_RETIRED?'':'<button type="button" data-s="sx" onclick="naSop(this)" style="color:'+SX_C+'">Suicidal Operation</button>')+(canST()?'<button type="button" data-s="st" onclick="naSop(this)" style="color:'+ST_C+'">Story Ops</button>':'')+'</div><div class="hint" id="na-sop-h">'+esc(naSopHint('std'))+'</div></div>'+
-      '<div class="fld"><label>Reddit username</label><input class="inp" id="na-u" placeholder="u/username" autocomplete="off"></div>'+
+      '<div class="fld"><label>Reddit username</label><input class="inp" id="na-u" placeholder="u/username" autocomplete="off" oninput="naHint()"><div class="hint" id="na-u-h"></div></div>'+
       '<div class="fld"><label>Method — how this account is run</label><div class="seg" id="na-meth">'+methodsList().map(function(m){ return '<button type="button" data-m="'+esc(m)+'" onclick="naMeth(this)" style="color:'+methodColor(m)+'">'+esc(m)+'</button>'; }).join('')+'</div></div>'+
       '<div class="f2"><div class="fld"><label>Model</label>'+
         '<select class="sel" id="na-m" onchange="naModel()"><option value="">'+(models.length?'— pick the model —':'— none set yet —')+'</option>'+models.map(function(x){ return '<option>'+esc(x)+'</option>'; }).join('')+'</select>'+
@@ -6244,6 +6294,29 @@ function newAccount(){
     '<div class="md-f"><button class="btn sec" onclick="closeModal()">Cancel</button><button class="btn pri" id="na-go" onclick="naSave()">'+IC.plus+' Save account</button></div>');
   naModel();
 }
+function naDupRow(u){ var L=whereFind(u).filter(function(r){ return String(r.project||PROJECT).toLowerCase()===String(PROJECT).toLowerCase(); }); return L[0]||null; }
+function naHint(){ var el=$('na-u-h'); if(!el) return; var u=cleanHandle(($('na-u')||{}).value||''), r=u.length>=3?naDupRow(u):null;
+  el.innerHTML=r?'<span style="color:#B42318;font-weight:700">Already on this base — '+esc(whereWhy(r))+'.</span>':''; }
+/* "Already on this base" used to be the whole answer, so the account looked lost. One username can be logged once per base —
+   this says who has it and what state it is in, and what to do next for the person asking. */
+function naDupe(u, r){
+  var st=whereState(r), mine=owner(r)===myId(), admin=isAdmin(), lead=canXfer(), who=esc(vaName(owner(r))), sm=stageMeta(r.status), pk=parkOf(r), body, btn='';
+  var leads=XFERS.map(function(k){ return vaName(k); }).join(' or ');
+  if(st==='live' && mine){ body='It is already on <b>your</b> board, in <b>'+esc(sm.n)+'</b>. If you cannot see it, a filter or the search box is hiding it.';
+    btn='<button class="btn pri" onclick="closeModal();TD.q=\''+jsq(r.handle)+'\';TD.stg=\'all\';TD.m=\'all\';go(\'today\')">Show it on my board</button>'; }
+  else if(st==='live'){ body='It is logged under <b>'+who+'</b> ('+esc(sm.n)+'), so it sits on their board, not yours. Nothing is missing — a username can only be logged once on a base.'+
+      (lead?'':'<div style="margin-top:8px">If it should be yours now, ask '+esc(leads)+' or the owner to <b>transfer</b> it to you — it arrives with its stage and history.</div>');
+    if(lead) btn='<button class="btn pri" onclick="closeModal();xferOpen(null,[\''+jsq(r.id)+'\'],\''+jsq(r.handle)+'\')">'+IC.swap+' Transfer it…</button>'; }
+  else if(st==='banned'){ body='It was tagged <b>banned</b>'+(r.ended_at?' on '+esc(fmtD(parseTs(r.ended_at))):'')+' while it was with <b>'+(mine?'you':who)+'</b>. Banned accounts are kept off every board, which is why a search does not find it.'+
+      '<div style="margin-top:8px">'+(admin?'If the account is alive on Reddit, restore it — it comes back with its history.':'If the account is alive on Reddit, tell the owner: only the owner can restore it. It cannot be logged again as a new account.')+'</div>';
+    if(admin) btn='<button class="btn pri" onclick="closeModal();restoreAcct(\''+jsq(r.id)+'\')">'+IC.up+' Restore…</button>'; }
+  else { body='It is <b>'+(st==='archived'?'archived':'on hold')+'</b>'+(pk.client?' for <b>'+esc(pk.client)+'</b>':'')+' under <b>'+(mine?'you':who)+'</b>. Parked accounts are kept off every board and out of every number until the owner releases them.'+
+      (admin?'':'<div style="margin-top:8px">If the client says it is back in play, ask the owner to release it.</div>');
+    if(admin) btn='<button class="btn pri" onclick="closeModal();openRec(\''+jsq(r.id)+'\')">Open its record</button>'; }
+  openModal('<div class="md-h"><h3>u/'+esc(r.handle)+' is already on this base</h3><p>'+esc(whereWhy(r))+'</p></div>'+
+    '<div class="md-b"><div style="font-size:13.5px;line-height:1.55">'+body+'</div></div>'+
+    '<div class="md-f"><button class="btn sec" onclick="closeModal()">Close</button>'+btn+'</div>');
+}
 function naSopHint(k){ if(k==='st') return 'Story Ops (3rd SOP): create the account — 24 hours after creation it moves to Story Ops: one session a day of stories + DMs. Kept out of the ladder\'s and the Suicidal Op\'s numbers.'; return k==='sx'?'Day 1 created · day 2 (or 3) warm-up · account setup · commenting · posting from day 3, the way the client assigns. Kept out of the ladder\'s numbers.':'The usual ladder: creation standby → warming → comment farm → NSFW → posting.'; }
 function naStageOpts(k){ var L=k==='st'?['story','recovery','tempban']:k==='sx'?['sxwarm','sxsetup','sxcomment','sxpost','recovery','tempban']:ORDER.filter(function(x){ return x!=='new'&&x!=='creationstandby'&&x!=='banned'&&SX_STAGES.indexOf(x)<0; }); return L.map(function(x){ return '<option value="'+x+'">'+esc(stageMeta(x).n)+'</option>'; }).join(''); }
 function naSop(b){ NA.sop=b.getAttribute('data-s'); document.querySelectorAll('#na-sop button').forEach(function(x){ x.classList.toggle('on', x===b); }); var h=$('na-sop-h'); if(h) h.textContent=naSopHint(NA.sop); var s=$('na-st'); if(s) s.innerHTML=naStageOpts(NA.sop); }
@@ -6255,6 +6328,7 @@ async function naSave(){
   var u=($('na-u').value||'').trim().replace(/^\/?u\//i,''), model=naModelVal(), dev=($('na-d').value||'').trim(), niche=($('na-n').value||'').trim();
   if(!u){ toast('Type the username.'); return; }
   if(!/^[A-Za-z0-9_-]{3,20}$/.test(u)){ toast('That doesn\'t look like a Reddit username (3–20 letters, numbers, _ or -).'); return; }
+  var _dup=naDupRow(u); if(_dup){ naDupe(u, _dup); return; }   // Nov 30: already on this base → say where it is, not just "already on this base"
   if(!NA.method){ toast('Pick the method — Vysor, Jailbroken or Blaze+.'); return; }
   if(!model){ toast('Pick the model this account is for.'); return; }
   if(!dev && !NA.seed && phoneList(true, PROJECT).length){ toast('Pick the iPhone it was created on.'); return; }
@@ -6284,7 +6358,8 @@ async function naSave(){
     } else {
       b.disabled=false; b.innerHTML=IC.plus+' Save account';
       if(d&&d.error==='MODEL_NOT_ALLOWED'){ toast('That model isn\'t on the list — only the owner can add models (Settings).'); return; }
-      toast(d&&d.error==='DUPLICATE'?'That username is already on this base.':'Could not save: '+((d&&d.error)||'unknown'));
+      if(d&&d.error==='DUPLICATE'){ try{ await loadAll(true); }catch(_l){} var _r=naDupRow(u); if(_r) naDupe(u, _r); else toast('That username is already on this base — it was logged a moment ago and has not reached your screen yet. Refresh in a minute and search for it.'); return; }
+      toast('Could not save: '+((d&&d.error)||'unknown'));
     }
   }catch(e){ b.disabled=false; b.innerHTML=IC.plus+' Save account'; toast('Connection error — try again.'); }
 }
@@ -6353,6 +6428,7 @@ function vAccounts(){
     (admin?'<label class="chip" style="cursor:pointer;background:var(--s1);border:1px solid var(--line)"><input type="checkbox" '+(DB.all?'checked':'')+' onchange="DB.all=this.checked;if(DB.all)loadAll().then(renderView);renderView()" style="accent-color:var(--o)"> All bases</label>':'')+
     '<div class="sp"></div>'+searchBox('db-q', DB.q, 'Search username, model, phone, VA…', 'DB.q', DB.q.trim()?rows.length:null)+
     '<span class="muted" style="font-weight:700;font-size:12px">'+rows.length+' record'+(rows.length===1?'':'s')+'</span></div>';
+  if(DB.q.trim()) h+=whereElseHtml(DB.q, rows);   // Nov 30: matches hidden by Alive / the VA's own scope are named, not dropped
   if(admin && DB.life==='dead' && rows.length) h+='<div class="banner info">'+IC.trash+'<div style="flex:1">Don\'t want these old bans in the tool? Remove them all (or only the old-process ones) in one go — new bans keep being recorded.</div><button class="btn sm dark" onclick="CLEAN=null;go(\'settings\')">Open Clean-up</button></div>';
   if(admin){
     var liveN=rows.filter(function(r){ return !isDead(r) && !isParked(r); }).length, parkedN=rows.filter(isParked).length;
@@ -8492,7 +8568,7 @@ function xfSrcRows(){
   if(XF.src==='va') out=XF.from?pool.filter(function(r){ return owner(r)===XF.from; }):[];
   else if(XF.src==='paste') out=matchHandles(parseHandles(XF.text), pool).hit;
   else out=(XF.ids||[]).map(rowById).filter(Boolean);
-  if(!XF.dead) out=out.filter(function(r){ return !isDead(r); });
+  if(!XF.dead && XF.src!=='paste') out=out.filter(function(r){ return !isDead(r); });   // Nov 30: a pasted name that is banned is SHOWN (unticked) — it used to vanish from the list
   return out.slice().sort(function(a,b){ return (a.device?0:1)-(b.device?0:1) || String(a.device||'').localeCompare(String(b.device||'')) || stageOrd(a.status)-stageOrd(b.status) || String(a.handle).localeCompare(String(b.handle)); });
 }
 function xfVisible(rows){
@@ -8538,7 +8614,8 @@ function xferOpen(preset, ids, lbl){
   }
   if(XF.src==='ids' && XF.ids.length===1){ var r1=rowById(XF.ids[0]); if(r1) XF.from=owner(r1); }
   xfTickDefault();
-  if(!allRows().length) loadAll().then(function(){ if(XF){ if(XF.src==='va') xfTickDefault(); xfPaint(true); } });
+  var _had=allRows().length;   // Nov 30: always re-read the base when this opens, so an account logged a minute ago is matched too
+  loadAll(true).then(function(){ if(XF){ if(!_had && XF.src==='va') xfTickDefault(); xfPaint(true); } });
   var whyB=[['resigned','Resigned / left'],['handover','Handover'],['rebalance','Rebalance'],['other','Other']];
   openModal('<div class="md-h"><h3>'+IC.swap+' Permanent transfer</h3><p>Pick exactly which accounts move and who gets them. <b>From the transfer date the receiver is responsible</b> — a ban after it counts against them; bans before it stay with the previous VA. Whoever logged an account keeps its creation credit, and sessions already earned stay where they were. Every move is written to the account\'s history; Undo (Ctrl+Z) puts the batch back.</p></div>'+
     '<div class="md-b">'+
@@ -8549,7 +8626,7 @@ function xferOpen(preset, ids, lbl){
       '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">'+
         '<div class="seg" style="width:auto" id="xf-srcs"></div>'+
         '<select class="sel" id="xf-from" onchange="XF.from=this.value;xfTickDefault();xfPaint(true)" style="min-width:220px"></select></div>'+
-      '<div id="xf-paste" style="display:none;margin-top:8px"><textarea class="inp" id="xf-t" rows="3" placeholder="u/username — one per line, commas, or profile links. Paste the message as it is." style="width:100%;resize:vertical" oninput="XF.text=this.value;xfPasteSoon()"></textarea></div>'+
+      '<div id="xf-paste" style="display:none;margin-top:8px"><textarea class="inp" id="xf-t" rows="3" placeholder="u/username — one per line, commas, or profile links. Paste the message as it is." style="width:100%;resize:vertical" oninput="XF.text=this.value;xfPasteSoon()"></textarea><div class="muted" style="font-size:11.5px;margin-top:4px">Every username you paste is accounted for below — live, parked, banned, or not on the base.</div><div id="xf-miss"></div></div>'+
       '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">'+
         '<input class="inp" id="xf-q" placeholder="Search username, phone, model…" style="flex:1;min-width:160px" oninput="XF.q=this.value;xfPaint()">'+
         '<select class="sel" onchange="XF.grp=this.value;xfPaint()"><option value="">All stages</option>'+GROUPS.filter(function(g){ return g.k!=='ban'; }).map(function(g){ return '<option value="'+g.k+'">'+g.n+'</option>'; }).join('')+'</select>'+
@@ -8588,6 +8665,28 @@ function xfSplit(k, on){ if(on) XF.split[k]=1; else delete XF.split[k]; XF.armed
 function xfPer(id, v){ if(v) XF.per[id]=v; else delete XF.per[id]; XF.armed=false; xfPaint(); }
 function xfPerFill(v){ if(!v) return; xfTicked().forEach(function(r){ if(!XF.per[r.id]) XF.per[r.id]=v; }); XF.armed=false; xfPaint(true); }
 function xfCandLbl(k, load, offs){ return vaName(k)+(SHIFTOF[k]==='night'?' 🌙':'')+' · '+(load[k]||0)+' live'+(offs[k]?' · off today':''); }
+/* Nov 30 — the paste box answers for EVERY username: how many are live, which are parked or banned (and with whom), and
+   which are not on the base at all, with the closest real username when it looks like a typo (one click swaps it in). */
+function xfPasteReport(pool){
+  var list=parseHandles(XF.text); if(!list.length) return '';
+  var m=matchHandles(list, pool), live=0, ban=[], park=[];
+  m.hit.forEach(function(r){ if(isDead(r)) ban.push(r); else if(isParked(r)) park.push(r); else live++; });
+  var names=function(rows){ return rows.slice(0,12).map(function(r){ return '<b>'+esc(r.handle)+'</b> <span class="muted">('+esc(whereWhy(r))+')</span>'; }).join(' · ')+(rows.length>12?' …':''); };
+  var h='<div class="xf-rep"><b>'+list.length+' username'+(list.length===1?'':'s')+' read</b> · '+live+' live'+(park.length?' · '+park.length+' parked':'')+(ban.length?' · '+ban.length+' banned':'')+(m.miss.length?' · <b style="color:#B42318">'+m.miss.length+' not on the base</b>':'')+(!ban.length && !park.length && !m.miss.length?' · all found':'')+'</div>';
+  if(ban.length) h+='<div class="note w" style="display:block"><b>'+ban.length+' tagged banned</b> — in the list below, not ticked: '+names(ban)+'<div style="margin-top:4px">Still alive on Reddit? '+(isAdmin()?'Open the record and press Restore — then it moves like the rest.':'Tell the owner — only the owner can restore a banned account. It cannot be logged again as new.')+'</div></div>';
+  if(park.length) h+='<div class="note w" style="display:block"><b>'+park.length+' parked</b> (archived / on hold) — they can be moved, but stay off every board until the owner releases them: '+names(park)+'</div>';
+  if(m.miss.length) h+='<div class="note w" style="display:block;border:1px solid #F0B8B0"><b>'+m.miss.length+' not on the base</b> — no account was ever logged with that exact username:'+
+    '<div style="margin-top:4px;line-height:1.7">'+m.miss.slice(0,20).map(function(x){ var near=nearHandles(x, pool, 2);
+      return '<div><b>'+esc(x)+'</b>'+(near.length?' <span class="muted">— did you mean</span> '+near.map(function(r){ return '<a href="#" onclick="xfUse(\''+jsq(x)+'\',\''+jsq(r.handle)+'\');return false" style="color:var(--ot);font-weight:800">'+esc(r.handle)+'</a> <span class="muted">('+esc(whereWhy(r))+')</span>'; }).join(' <span class="muted">or</span> ')+'?'
+        :' <span class="muted">— check the spelling with whoever sent the list; if the account is real it still has to be logged (Log new account).</span>')+'</div>'; }).join('')+
+    (m.miss.length>20?'<div class="muted">+'+(m.miss.length-20)+' more</div>':'')+'</div></div>';
+  return h;
+}
+function xfUse(bad, good){   // swap a mistyped username in the pasted text for the real one
+  var esc2=String(bad).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), re=new RegExp('(^|[\\s,;|/@])'+esc2+'(?=$|[\\s,;|?#/])','i'), t0=String(XF.text||'');
+  XF.text=re.test(t0)?t0.replace(re, function(m0,p){ return p+good; }):(t0+'\n'+good);
+  var t=$('xf-t'); if(t) t.value=XF.text; XF.armed=false; xfTickDefault(); xfPaint(true);
+}
 /* full=true also rebuilds the source tabs, VA picker, phone chips and destination box (not on every keystroke) */
 function xfPaint(full){
   if(!XF || !$('xf-list')) return;
@@ -8617,6 +8716,7 @@ function xfPaint(full){
     else db.innerHTML='<div class="row" style="gap:8px;align-items:center"><span class="muted" style="font-size:12px">Pick a VA on each ticked row below.</span><select class="sel" onchange="xfPerFill(this.value);this.value=\'\'"><option value="">Fill the empty ones with…</option>'+cands.map(function(k){ return '<option value="'+esc(k)+'">'+esc(xfCandLbl(k,load,offs))+'</option>'; }).join('')+'</select></div>';
   }
   // the account list
+  var _mb=$('xf-miss'); if(_mb) _mb.innerHTML=(XF.src==='paste')?xfPasteReport(pool):'';
   var L=$('xf-list'), st=L.scrollTop, h='';
   if(XF.src==='va' && !XF.from) h='<div class="muted" style="padding:16px;font-size:12.5px">Pick the VA whose accounts you are moving.</div>';
   else if(XF.src==='paste' && !parseHandles(XF.text).length) h='<div class="muted" style="padding:16px;font-size:12.5px">Paste the usernames above — the matches show here.</div>';
@@ -8625,7 +8725,7 @@ function xfPaint(full){
     h='<table class="xf-tbl"><tbody>'+vis.map(function(r){
       var on=!!XF.tick[r.id], sm=stageMeta(r.status), ow=owner(r), cb=String(r.created_by||'').toLowerCase(), c=coverOf(r), dest=plan[r.id];
       var land;
-      if(!on) land='<span class="muted">—</span>';
+      if(!on) land='<span class="muted">'+(isDead(r)?'banned — stays':'—')+'</span>';
       else if(XF.dest==='per') land='<select class="sel" style="padding:4px 8px;font-size:12px" onclick="event.stopPropagation()" onchange="xfPer(\''+jsq(r.id)+'\',this.value)"><option value="">— pick —</option>'+cands.filter(function(k){ return k!==ow; }).map(function(k){ return '<option value="'+esc(k)+'"'+(XF.per[r.id]===k?' selected':'')+'>'+esc(vaName(k))+'</option>'; }).join('')+'</select>';
       else land=dest?(dest===ow?'<span class="muted">already theirs</span>':'<span class="xf-to">→ '+esc(vaName(dest))+'</span>'):'<span class="muted">pick below</span>';
       return '<tr class="'+(on?'':'off')+'"><td style="width:26px"><input type="checkbox" '+(on?'checked':'')+' onchange="xfTick(\''+jsq(r.id)+'\',this.checked)" style="accent-color:var(--o)"></td>'+
