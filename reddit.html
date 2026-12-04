@@ -618,6 +618,14 @@ svg text{font-family:'Inter',sans-serif}
 .ph-no{min-width:48px;height:48px;padding:0 9px;border-radius:14px;display:grid;place-items:center;background:var(--grad);color:#fff;flex:none;font-size:21px;font-weight:900;letter-spacing:-.03em;box-shadow:0 8px 18px -10px #675F51}
 .ph-h .ph-t{font-size:17px;font-weight:900;letter-spacing:-.01em}
 .ph-c.idle{background:linear-gradient(180deg,var(--s1),var(--s1))}.ph-c.idle .ph-no{background:linear-gradient(135deg,#A8ACAB,#595959);box-shadow:none}.ph-c.idle .ph-ls{opacity:.7}
+.fin-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 12px;padding:9px 12px;border-radius:12px;font-size:12.5px;line-height:1.35;background:#E9F6EE;border:1px solid #9BD3B0;color:#17462B}
+.fin-bar b{font-weight:800;font-variant-numeric:tabular-nums}
+.fin-bar .fin-dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#1F9D55;box-shadow:0 0 0 0 rgba(31,157,85,.55);animation:finPulse 1.2s ease-out infinite}
+.fin-bar .fin-tr{flex:1 0 100%;height:4px;border-radius:4px;background:rgba(23,70,43,.14);overflow:hidden}
+.fin-bar .fin-tr i{display:block;height:100%;border-radius:4px;background:#1F9D55;transition:width .25s linear}
+.fin-bar.hold{background:#FFF6DD;border-color:#E7C977;color:#5B4300}.fin-bar.hold .fin-dot{background:#C99700;animation:none}.fin-bar.hold .fin-tr i{background:#C99700}
+.fin-bar.over{background:var(--s2,#F1F1F0);border:1px dashed #A8ACAB;color:#595959}.fin-bar.over .fin-dot{background:#A8ACAB;animation:none}
+@keyframes finPulse{0%{box-shadow:0 0 0 0 rgba(31,157,85,.55)}100%{box-shadow:0 0 0 9px rgba(31,157,85,0)}}
 .ph-idle{font-size:12px;font-weight:700;color:#595959;background:var(--s2);border:1px dashed #A8ACAB;border-radius:10px;padding:7px 10px}
 .ph-md{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;background:var(--s2,var(--s1));border:1px solid var(--line)}
 .ph-md .k{width:96px;flex:none;color:var(--ink3);font-weight:800;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
@@ -3568,6 +3576,7 @@ function linkIsReddit(task){ return /reddit/i.test(String(task||'')); }
 var TB={ act:Date.now(), sent:0, off:0, ext:true, openSent:0 };
 ['click','keydown','pointerdown','touchstart','scroll','wheel'].forEach(function(ev){ try{ document.addEventListener(ev, function(){ var was=TB.act; TB.act=Date.now(); if(Date.now()-was>60000) tbSend(false); }, { passive:true, capture:true }); }catch(e){} });
 function tbActive(){ try{ if(Object.keys(tmAll()).length>0) return true; }catch(e){}
+  try{ if(finOn()) return true; }catch(_f){}   // Dec 4: the posts form right after Finish still counts (Alieza's grace period)
   /* Oct 22: once today's health-check time is used up, answering in the health check no longer keeps the portal alive */
   try{ if(VIEW==='health' && !isAdmin() && hcOut()) return false; }catch(_h){}
   return !document.hidden && (Date.now()-TB.act)<90000; }
@@ -3577,6 +3586,7 @@ function tbInfo(){ var o={}; try{ o=tmAll(); }catch(e){}
     lbl = id==='__create' ? 'Creating an account' : id==='__hc' ? 'Health check' : id==='__pc' ? 'Post check' : ((/^s\d/.test(k) ? sesLbl(k) : (k==='c' ? 'Creation' : 'Task'))+(r&&r.handle?' · '+r.handle:'')); }
   var n=Object.keys(o).length; if(n>1) lbl+=' (+'+(n-1)+' more)';
   var td=0; try{ td=timedToday(); }catch(e){}
+  try{ if(!best && finOn()) return { run_since:new Date(FIN.vstart).toISOString(), run_label:FIN.lbl+' · saving the form', today_secs:td }; }catch(_f){}   // Dec 4: Finish grace — the clock keeps going while the posts form is filled
   return { run_since: best ? new Date(o[best].t).toISOString() : null, run_label: lbl || null, today_secs: td }; }
 /* ═══ THE TOOL DECIDES THE PORTAL TASK (Jeth, Oct 20) ═══
    A Reddit VA no longer picks the category and task in the portal — this page tells it, through `want` on the
@@ -3663,6 +3673,7 @@ function tcWant(){
   var best=null; Object.keys(o).forEach(function(k){ if(o[k] && o[k].t && !o[k].ps && (!best || o[k].t<o[best].t)) best=k; });
   var w={ p:PROJECT, m:tcWorkModel(), k:'warmup', v:'', idle:true, lbl:'Reddit Central open', at:new Date().toISOString() };
   var stDay=(tcLastToday()===ST_CAT);   // a Story Ops task ran today → idle / checks stay in Story Ops
+  var _fin=false; try{ if(!best && finOn()){ best=FIN.id+'|'+FIN.key; _fin=true; } }catch(_f){}   // Dec 4: Finish grace — still the same task while the posts form is filled
   if(!best){ if(stDay){ w.m=ST_CAT; w.k=stKGet(); } return w; }
   var parts=best.split('|'), id=parts[0], key=parts[1]||'';
   w.idle=false;
@@ -3678,6 +3689,7 @@ function tcWant(){
   if(/^s\d/.test(key)){ var ph=phase(r.status), t=(r.status==='recovery')?'Reddit Warmup':(ph&&ph.task); w.k=(t==='Reddit Posting')?'posting':'warmup'; w.lbl=sesLbl(key)+' · '+(r.handle||''); }
   else if(key==='dm'){ w.k='posting'; w.lbl='DMs · '+(r.handle||''); }
   else { w.k='warmup'; w.lbl='Task · '+(r.handle||''); }
+  if(_fin) w.lbl+=' · saving the form';
   return w;
 }
 function tbPost(body){
@@ -3737,11 +3749,12 @@ function linkState(p){
 }
 /* seconds this page's own timers have covered today, as wall-clock (union of intervals) */
 function tlKey(){ return 'rc_tl_'+String(USER&&USER.id||'x').toUpperCase()+'_'+myDay(); }
-function tlAdd(start, end){ try{ var L=JSON.parse(localStorage.getItem(tlKey())||'[]'); L.push([Math.round(start), Math.round(end)]); if(L.length>600) L=L.slice(-600); localStorage.setItem(tlKey(), JSON.stringify(L)); }catch(e){} }
+function tlAdd(start, end, g){ try{ var L=JSON.parse(localStorage.getItem(tlKey())||'[]'); L.push(g?[Math.round(start), Math.round(end), 1]:[Math.round(start), Math.round(end)]); if(L.length>600) L=L.slice(-600); localStorage.setItem(tlKey(), JSON.stringify(L)); }catch(e){} }
 function timedToday(){
-  var iv=[]; try{ iv=JSON.parse(localStorage.getItem(tlKey())||'[]'); }catch(e){ iv=[]; }
+  var iv=[], now0=Date.now(); try{ iv=JSON.parse(localStorage.getItem(tlKey())||'[]'); }catch(e){ iv=[]; }
   try{ var o=tmAll(), now=Date.now(); Object.keys(o).forEach(function(k){ var x=o[k]; if(x && x.t && !x.ps && (x.d===myDay() || x.d===today()) && tmEl(x)<3*3600000) iv.push([tmVStart(x), now]); }); }catch(e){}
-  iv=iv.filter(function(x){ return x && x[1]>x[0] && x[1]-x[0]>=20000 && x[1]-x[0]<=3*3600000; }).sort(function(a,b){ return a[0]-b[0]; });
+  try{ if(FIN && !FIN.done){ var _fe=Math.min(now0, finUntil()); if(_fe>FIN.at) iv.push([FIN.at, _fe, 1]); } }catch(_f){}   // Dec 4: the Finish grace, live
+  iv=iv.filter(function(x){ return x && x[1]>x[0] && (x[2] || x[1]-x[0]>=20000) && x[1]-x[0]<=3*3600000; }).sort(function(a,b){ return a[0]-b[0]; });
   var tot=0, cur=null; iv.forEach(function(x){ if(!cur || x[0]>cur[1]){ if(cur) tot+=cur[1]-cur[0]; cur=[x[0],x[1]]; } else if(x[1]>cur[1]) cur[1]=x[1]; }); if(cur) tot+=cur[1]-cur[0];
   return Math.round(tot/1000);
 }
@@ -4722,7 +4735,7 @@ function askSubs(r, n){
   return new Promise(function(res){
     _mResolve=res;
     openModal('<div class="md-h"><h3>Where did you post? · Session '+n+'</h3><p><b>'+esc(r.handle)+'</b> · '+esc(stageMeta(r.status).n)+' — '+cnt+' post'+(cnt===1?'':'s')+' a session. One subreddit per post, e.g. <b>r/AskReddit</b> (or <b>u/'+esc(r.handle)+'</b> for a post on the profile). This builds the subreddit report: which ones keep our posts and which remove them.</p></div>'+
-      '<div class="md-b"><div id="sub-fields">'+f+'</div><datalist id="sub-dl">'+known.map(function(s){ return '<option value="'+esc(s.name)+'">'; }).join('')+'</datalist>'+
+      '<div class="md-b">'+finBarHtml()+'<div id="sub-fields">'+f+'</div><datalist id="sub-dl">'+known.map(function(s){ return '<option value="'+esc(s.name)+'">'; }).join('')+'</datalist>'+
       '<button class="btn sm sec" type="button" onclick="subAddField()">'+IC.plus+' Another post</button>'+subAvoidNote()+'</div>'+
       '<div class="md-f"><button class="btn sec" onclick="closeModal(null)">Cancel</button><button class="btn pri" onclick="subSubmit()">Save session</button></div>');
   }).then(function(v){ return Array.isArray(v)&&v.length?v:null; });
@@ -4790,10 +4803,11 @@ document.addEventListener('paste', function(e){
 async function shotGo(key){
   var S=SHOT[key]; if(!S || !(S.files||[]).length) return;
   var g=$('sbg-'+key), st=$('sbs-'+key); if(g){ g.disabled=true; g.innerHTML='<span class="bx"></span>Reading…'; } if(st) st.textContent='About 10–20 seconds.';
-  var d=null;
+  var d=null; if(key==='ses') finBusy(true);
   try{ var r=await fetch(SHOT_FN, { method:'POST', headers:{ 'Content-Type':'application/json', apikey:SB_KEY, Authorization:'Bearer '+SB_KEY },
       body:JSON.stringify({ op:'read', sess:USER.sess, handle:S.handle, kind:S.kind, expect:S.expect||null, images:[].concat.apply([], S.files.map(function(f){ return f.parts||[{ data:f.data, type:f.type }]; })).slice(0,12) }) });
     d=await r.json(); }catch(e){ d={ ok:false, error:'Connection problem — try again.' }; }
+  if(key==='ses') finBusy(false);
   if(g){ g.disabled=false; g.textContent='Read again'; } if(st) st.textContent='';
   S.tried=true;
   if(!d || !d.ok){ S.res=null; S.html='<div class="shot-err">'+esc((d&&d.error)||'Could not read the screenshots.')+'</div>'; var b0=$('sbr-'+key); if(b0) b0.innerHTML=S.html; if(S.onfail) S.onfail(d); return; }
@@ -4838,7 +4852,7 @@ function shotSubs(r, n, t){
   return new Promise(function(res){
     _mResolve=res;
     openModal('<div class="md-h"><h3>Show your posts · Session '+n+'</h3><p><b>'+esc(r.handle)+'</b> · '+esc(stageMeta(r.status).n)+' — '+cnt+' post'+(cnt===1?'':'s')+' a session. Take a screenshot of the account\'s <b>Posts</b> tab (username at the top, today\'s posts below) and add it here. The tool reads the subreddits itself — nothing to type.</p></div>'+
-      '<div class="md-b">'+shotBoxHtml(key, 'Screenshots of u/'+r.handle+'\'s posts', '')+'<div id="ses-pick" style="margin-top:10px;font-size:13px"></div>'+
+      '<div class="md-b">'+finBarHtml()+shotBoxHtml(key, 'Screenshots of u/'+r.handle+'\'s posts', '')+'<div id="ses-pick" style="margin-top:10px;font-size:13px"></div>'+
       '<div style="margin-top:12px"><a href="#" class="muted" style="font-size:12px" onclick="event.preventDefault();closeModal(\'__type\')">No screenshot possible? Type the subreddits instead (the owner sees it was typed)</a></div></div>'+
       '<div class="md-f"><button class="btn sec" onclick="closeModal(null)">Cancel</button><button class="btn pri" id="ses-save" disabled onclick="closeModal(SHOT.ses&&SHOT.ses.picked)">Save session</button></div>');
   }).then(function(v){
@@ -5932,6 +5946,45 @@ async function pqAutoFill(){
     Object.keys(mos).forEach(function(m){ api({ action:'rc_sc_publish', by:USER.id, month:m }).catch(function(){}); }); }
 }
 
+/* ═══════════ FINISH GRACE (innovation · Alieza JMB011, November — built Dec 4) ═══════════
+   Finish stops the session clock, but a posting session is only saved after the posts form (screenshots or
+   subreddits). With no timer running the tool told the portal "no task timer", so that form time showed as idle on
+   every posting session and never reached today's tool time. Now the form still counts as the same task for 60 s,
+   with a countdown on the form. The seconds the tool itself spends reading the screenshots don't use it up
+   (2.5 minutes at the very most). It ends when the session is saved, the form is cancelled, or the countdown
+   runs out — after that it is idle exactly as before. The session's own timed length is unchanged: it still stops
+   at the Finish click, so task-time stats and limits are not stretched. */
+var FIN=null, FIN_MS=60000, FIN_MAX=150000, _finIv=null;
+function finUntil(){ if(!FIN) return 0; return Math.min(FIN.hard, FIN.until+(FIN.b0?Math.max(0,Date.now()-FIN.b0):0)); }
+function finOn(){ return !!(FIN && !FIN.done && Date.now()<finUntil()); }
+function finStart(r, n, t){
+  try{
+    if(!tmOn() || !t || !r) return;
+    var now=Date.now();
+    FIN={ id:r.id, key:'s'+n, at:now, until:now+FIN_MS, hard:now+FIN_MAX, vstart:now-(Math.max(0,+t.secs||0)*1000), lbl:sesLbl('s'+n)+' · '+(r.handle||''), b0:0, done:false };
+    if(_finIv) clearInterval(_finIv); _finIv=setInterval(finTick, 250);
+    setTimeout(function(){ try{ tbSend(true); }catch(e){} }, 50);
+  }catch(e){ FIN=null; }
+}
+function finBusy(on){ try{ if(!FIN || FIN.done) return; var now=Date.now();
+  if(on){ if(!FIN.b0) FIN.b0=now; } else if(FIN.b0){ FIN.until=Math.min(FIN.hard, FIN.until+Math.max(0,now-FIN.b0)); FIN.b0=0; } finTick(); }catch(e){} }
+function finClose(){ if(!FIN || FIN.done) return; FIN.done=true; var end=Math.min(Date.now(), finUntil()); if(end-FIN.at>=1000) tlAdd(FIN.at, end, 1); }
+/* the form is over: saved → the grace seconds stay in today's tool time; cancelled → the timer is running again and covers them */
+function finEnd(saved){ try{ if(!FIN) return; if(saved) finClose(); FIN=null; if(_finIv){ clearInterval(_finIv); _finIv=null; } setTimeout(function(){ try{ tbSend(true); }catch(e){} }, 50); }catch(e){ FIN=null; } }
+function finBarHtml(){ return FIN?'<div class="fin-bar" id="fin-bar"></div>':''; }
+function finTick(){
+  try{
+    if(!FIN){ if(_finIv){ clearInterval(_finIv); _finIv=null; } return; }
+    var now=Date.now(), left=Math.max(0, finUntil()-now);
+    if(!FIN.done && left<=0){ finClose(); try{ tbSend(true); }catch(e){} }
+    var el=document.getElementById('fin-bar'); if(!el) return;
+    var st=FIN.done?'over':(FIN.b0?'hold':'run'), s=Math.ceil(left/1000), key=st+'|'+s;
+    if(el.__k===key) return; el.__k=key;
+    el.className='fin-bar '+st;
+    if(st==='over') el.innerHTML='<i class="fin-dot"></i><span><b>Grace period over</b> — this now shows as idle. Save the session to finish it.</span>';
+    else el.innerHTML='<i class="fin-dot"></i><span><b>Still counted as working · 0:'+(s<10?'0':'')+s+'</b>'+(st==='hold'?' — paused while the tool reads your screenshots':' — finish this form before the countdown ends')+'</span><span class="fin-tr"><i style="width:'+Math.max(0,Math.min(100,left/FIN_MS*100)).toFixed(1)+'%"></i></span>';
+  }catch(e){}
+}
 async function doSession(id, n, btn){
   var r=rowById(id); if(!r) return;
   if(!tmOn() && !(await fixGate())) return;   // username fixes first (Oct 13) — with timers on, Start is gated instead
@@ -5941,14 +5994,15 @@ async function doSession(id, n, btn){
   var p=phase(r.status), task=(r.status==='recovery')?'Reddit Warmup':(p&&p.task);
   /* Oct 13: a posting session asks which subreddit each post went to (the subreddit report) */
   var subs=null;
-  if(task==='Reddit Posting'){ subs=await shotSubs(r, n, t);
-    if(!subs){ if(t){ var o0=tmAll(); o0[id+'|s'+n]={ t:t.start, p:t.parallel, d:myDay() }; tmPut(o0); } renderView(); toast('Session not saved — add the subreddits to finish it.'); return; } }
+  if(task==='Reddit Posting'){ finStart(r, n, t); subs=await shotSubs(r, n, t);
+    if(!subs){ finEnd(false); if(t){ var o0=tmAll(); o0[id+'|s'+n]={ t:t.start, p:t.parallel, d:myDay() }; tmPut(o0); } renderView(); toast('Session not saved — add the subreddits to finish it.'); return; } }
   if(btn){ btn.disabled=true; btn.innerHTML='<span class="bx"></span>Saving…'; }
   var patch=(n===4)?{ sxcm:vaKeyOf(USER.id), sxcmt:phtStamp(), last:vaKeyOf(USER.id) }:(n===3)?{ sxsu:vaKeyOf(USER.id), sxsut:phtStamp(), last:vaKeyOf(USER.id) }:((n===2)?{ s2:vaKeyOf(USER.id), s2t:phtStamp(), last:vaKeyOf(USER.id) }:{ s1:vaKeyOf(USER.id), s1t:phtStamp() });   // n 3 (Nov 5b): the account setup
   var sxWarm=(r.status==='sxwarm' && n===1);   // Oct 27: the Suicidal Operation's one warm-up session — remembered for good
   if(sxWarm){ patch.sxw=vaKeyOf(USER.id); patch.last=vaKeyOf(USER.id); }
   if(subs) patch.posts=postsWith(r, subs, n);
   var ok=await saveMeta(r, patch);
+  finEnd(!!ok);   // Dec 4: the Finish grace ends with the save
   if(!ok){ if(t){ var o=tmAll(); o[id+'|s'+n]={ t:t.start, p:t.parallel, d:myDay() }; tmPut(o); } toast('Could not save the session — try again.'); renderView(); return; }
   tmLog(r, 'session', t);
   if(task) await bump(task,1);
