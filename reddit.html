@@ -6576,6 +6576,7 @@ function drawRec(r, evs){
   var tl=timelineOf(r, evs||[]);
   dr.innerHTML='<div class="dr-h"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="lbl" style="color:'+baseOf(r.project).c+'">'+esc(baseOf(r.project).n)+' base</div>'+
       '<div class="h-d" style="font-size:20px;font-weight:800;margin-top:3px;overflow-wrap:anywhere">'+esc(r.handle)+'</div>'+
+      (selfFixCan(r)?'<a href="#" class="muted" style="font-size:12px;text-decoration:underline" onclick="event.preventDefault();selfFix(\''+jsq(r.id)+'\')">Wrong username? Correct it</a>':'')+
       '<div class="row" style="margin-top:8px">'+stageSelect(r)+(isHeld(r)?'<span class="chip">On hold today</span>':'')+'</div></div>'+
       '<button class="ghost" onclick="closeAll()" title="Close">'+IC.x+'</button></div></div>'+
     '<div class="dr-b">'+
@@ -8021,6 +8022,32 @@ async function fixSave(id, el){
   var old=r.handle, fx=M(r).fix||{};
   var d=await upd(r.id, { handle:v, meta_patch:JSON.stringify({ fix:null, hcrep:null, typo:{ day:today(), at:phtStamp(), from:old, to:v, asked:fx.at||'', by:USER.id } }) });
   if(d && d.ok){ var m=Object.assign({}, M(r)); delete m.fix; m.typo={ day:today(), at:phtStamp(), from:old, to:v, asked:fx.at||'', by:USER.id }; patchLocal(r.id,{ handle:v, meta:m }); r.handle=v; r.meta=m; EVENTS_AT=0; toast('Username corrected: '+old+' → '+v); renderView(); fixGateRefresh(); }
+  else toast('Could not save — '+((d&&d.error)||'try again'));
+}
+/* Dec 4 · innovation (JMB012, November): self-service username correction. Until now a wrong username could only be
+   corrected after the health check reported it "not found" and sent a fix request (and each day that stayed open cost
+   −1 QA). Now the VA who owns or created the account — or the owner — can correct it from the account's record the
+   moment they notice. Same save and same record as the fix request (meta.typo → history + the usual small typo
+   finding), so nothing can be renamed silently; a pending fix request on the account is closed by it. */
+function selfFixCan(r){ try{ if(!r || isDead(r)) return false; if(isAdmin()) return true; var me=myId(); return !!me && (owner(r)===me || String(r.created_by||'').toLowerCase()===me); }catch(e){ return false; } }
+function selfFixNorm(v){ return String(v||'').trim().replace(/^https?:\/\/(www\.|old\.)?reddit\.com\/(u|user)\//i,'').replace(/^\/?u\//i,'').replace(/^@/,'').replace(/[\/?#].*$/,''); }
+async function selfFix(id){
+  var r=rowById(id); if(!r || !selfFixCan(r)) return;
+  var v=await new Promise(function(res){
+    _mResolve=res;
+    openModal('<div class="md-h"><h3>Correct the username</h3><p>Now: <b>'+esc(r.handle)+'</b>. Open the profile on Reddit and copy the exact spelling (or paste the profile link). The change is kept in the account\'s history.</p></div>'+
+      '<div class="md-b"><input class="inp" id="sf-in" autocomplete="off" spellcheck="false" placeholder="exact Reddit username" style="width:100%;font-size:16px;font-weight:700" onkeydown="if(event.key===\'Enter\'){closeModal(this.value);}"></div>'+
+      '<div class="md-f"><button class="btn sec" onclick="closeModal(null)">Cancel</button><button class="btn pri" onclick="closeModal($(\'sf-in\').value)">Save username</button></div>');
+  });
+  if(v==null || v===false) return;
+  v=selfFixNorm(v);
+  if(!v){ toast('Type the correct username first.'); return; }
+  if(!/^[A-Za-z0-9_-]{3,20}$/.test(v)){ toast('Reddit usernames are 3–20 letters, numbers, - or _.'); return; }
+  if(v===r.handle){ toast('That is the same username.'); return; }
+  if(allRows().some(function(x){ return x.id!==r.id && String(x.handle||'').toLowerCase()===v.toLowerCase() && (x.project||'')===(r.project||''); })){ toast(v+' is already on the board — check it is not a duplicate.'); return; }
+  var old=r.handle, fx=M(r).fix||{}, ty={ day:today(), at:phtStamp(), from:old, to:v, asked:fx.at||'', by:USER.id, self:1 };
+  var d=await upd(r.id, { handle:v, meta_patch:JSON.stringify({ fix:null, hcrep:null, typo:ty }) });
+  if(d && d.ok){ var m=Object.assign({}, M(r)); delete m.fix; delete m.hcrep; m.typo=ty; patchLocal(r.id,{ handle:v, meta:m }); r.handle=v; r.meta=m; EVENTS_AT=0; toast('Username corrected: '+old+' → '+v); renderView(); if($('drawer').classList.contains('on')) openRec(r.id); }
   else toast('Could not save — '+((d&&d.error)||'try again'));
 }
 async function fixGone(id){ var r=rowById(id); if(!r) return; if(await saveMeta(r,{ fix:null, fixgone:{ at:phtStamp(), by:USER.id } })) banAcct(id); }

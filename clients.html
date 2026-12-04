@@ -139,6 +139,9 @@ body::before{content:'';position:fixed;inset:-20% -10% auto;height:520px;z-index
 .c-ds .col{background:var(--s1);border:1px solid var(--line);border-radius:15px;padding:12px;min-height:120px;box-shadow:var(--sh1)}
 .c-ds .col h3{font-size:13px;font-weight:800;display:flex;align-items:center;gap:7px;margin-bottom:10px}
 .c-ds .col h3 i{width:9px;height:9px;border-radius:50%;flex:none}
+.c-ds .ds-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px}.c-ds .ds-tl{font:800 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-right:2px}
+.c-ds .ds-all{width:100%;margin:0 0 10px;padding:8px 10px;border-radius:10px;border:1px dashed #10b981;background:rgba(16,185,129,.08);color:#065f46;font:800 12px Inter,sans-serif;cursor:pointer}.c-ds .ds-all:hover{background:rgba(16,185,129,.16)}
+.c-ds .ds-bulkbar{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:rgba(16,185,129,.10);color:#065f46;font:800 12.5px Inter,sans-serif}
 .c-ds .col.waiting h3 i{background:var(--waiting)} .c-ds .col.editing h3 i{background:var(--editing)} .c-ds .col.drive h3 i{background:var(--drive)} .c-ds .col.shopify h3 i{background:var(--shopify)} .c-ds .col.website h3 i{background:var(--website)} .c-ds .col.hold h3 i{background:var(--hold)} .c-ds .col.issue h3 i{background:var(--issue)}
 .c-ds .acct{border:1px solid var(--line);border-radius:11px;padding:8px 10px;margin-bottom:7px;font-size:12.5px;background:var(--s1);box-shadow:0 1px 2px rgba(15,23,42,.05);transition:box-shadow .15s,transform .15s}
 .c-ds .acct:hover{box-shadow:0 8px 22px rgba(15,23,42,.09);transform:translateY(-1px)}
@@ -412,7 +415,12 @@ body::before{content:'';position:fixed;inset:-20% -10% auto;height:520px;z-index
 .c-p2 .p2-ei.ok .bx{background:#10b981;border-color:#10b981}
 .c-p2 .p2-ei.ok{color:#065f46} .c-p2 .p2-ei.man{cursor:pointer;background:var(--p2s)} .c-p2 .p2-ei input{margin-top:2px;accent-color:#7e22ce}
 .c-p2 .p2-ei small{font-size:11px;color:var(--ink3);font-weight:700;margin-left:4px}
-.c-p2 .p2-er{display:flex;justify-content:flex-end;margin-top:8px}
+.c-p2 .p2-er{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:8px}
+.c-p2 .p2-all{margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--p2s);border:1px dashed #c4a1e8;display:grid;gap:5px;font-size:12.5px}
+.c-p2 .p2-all b{font-weight:800;color:#581c87}.c-p2 .p2-all span{color:var(--ink2)}
+.c-p2 .p2-all.done{border-style:solid;border-color:#d8b4fe}
+.c-p2 .p2-allr{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.c-p2 .p2-allr select,.c-p2 .p2-allr input{font:inherit;font-size:12.5px;padding:7px 9px;border-radius:9px;border:1px solid var(--line2);background:#fff;color:var(--ink)}
+.c-p2 .p2-allr input{flex:1;min-width:220px}
 .c-p2 .p2-first{padding:14px 16px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px;border-color:rgba(129,52,175,.3);background:linear-gradient(135deg,rgba(168,85,247,.06),rgba(79,70,229,.04)),var(--s1)}
 .c-p2 .p2-first>b{font:800 14px Sora,sans-serif} .c-p2 .p2-first>span{font-size:12.5px;color:var(--ink2)}
 .c-p2 .p2-add{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
@@ -2088,7 +2096,7 @@ var DS=(function(){
   var PROJECT='Design & Shopify';
   var QC_LIST=['Titles and descriptions added','Correct design / high-quality image','Correct type, vendor, collections and tags'];
   var AVC=['#059669','#0ea5e9','#6366f1','#f59e0b','#ec4899','#8b5cf6','#14b8a6','#f97316'];
-  var S={ rows:[], loaded:false, err:'', filter:'mine', q:'', qc:null, busy:false };
+  var S={ rows:[], loaded:false, err:'', filter:'mine', q:'', qc:null, busy:false, tag:'', bulk:null };
   try{ S.filter=sessionStorage.getItem('dc_va_'+PROJECT)||'mine'; }catch(e){}
   function ownerOf(r){ return String(r.assigned_to||r.created_by||'').toLowerCase(); }
   function cacheRows(){ try{ sessionStorage.setItem('dc_rows_'+PROJECT, JSON.stringify({ t:Date.now(), rows:S.rows })); }catch(e){} }
@@ -2108,6 +2116,69 @@ var DS=(function(){
   function filterRows(){ if(isOwner() && S.filter==='mine') S.filter='all'; if(S.filter==='all') return S.rows; var t=(S.filter==='mine')?String((USER&&USER.id)||'').toLowerCase():S.filter; return S.rows.filter(function(r){ return ownerOf(r)===t; }); }
   function setFilter(f){ S.filter=f; try{ sessionStorage.setItem('dc_va_'+PROJECT,f); }catch(e){} paint(); }
   function setQ(v){ S.q=v; paintBoard(); }
+  /* Dec 4 · innovation (JMB028, November): Quick tags + "move all in view". With 2,000+ cards a whole collection had to
+     be found by scrolling and moved one card at a time (120 clicks for one series). The board now builds tag pills by
+     itself — every store/brand, and every name prefix that 4 or more cards share ("Como Arch", "A-Z") — and once a tag
+     or a search is on, each column gets one button that moves every card in view to the next step. Publishing is never
+     moved in bulk: Final QC stays one card at a time. A VA moves only their own cards; the owner moves all in view. */
+  var NEXT={ waiting:['editing','Files verified → Start editing'], editing:['drive','Exported → Drive upload'], drive:['shopify','Uploads verified → Shopify'] };
+  function tagKey(t){ return String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+  /* the words of a name, with the form each is matched by */
+  function nameWords(r){ var W=[], K=[]; String(r.handle||'').replace(/[_|·,;:()\[\]]+/g,' ').split(/\s+/).forEach(function(x){ var k=tagKey(x); if(k){ W.push(x); K.push(k); } }); return { W:W, K:K }; }
+  /* every tag a card can carry: its first word, and each run of 2, 3 or 4 words anywhere in the name — a series is as
+     often the END of the name ("BEARS retro basketball", "Owls retro basketball") as the start ("Como Arch 3") */
+  function grams(r, lab){
+    var nw=nameWords(r), K=nw.K, W=nw.W, out={};
+    if(K.length>=2 && !/^\d+$/.test(K[0])){ out['1'+K[0]]=1; if(lab && !lab['p:1'+K[0]]) lab['p:1'+K[0]]=W[0]; }
+    for(var n=2;n<=4;n++) for(var i=0;i+n<=K.length;i++){ var k=n+K.slice(i,i+n).join(' '); out[k]=1; if(lab && !lab['p:'+k]) lab['p:'+k]=W.slice(i,i+n).join(' '); }
+    return out;
+  }
+  function tagList(base){
+    var act=base.filter(function(r){ return r.status!=='website'; }); if(act.length<4) act=base;   // tags come from the cards still moving
+    var st={}, px={}, sig={}, lab={};
+    act.forEach(function(r, ix){ var m=String(r.model||'').trim(); if(m){ var k='s:'+tagKey(m); st[k]=(st[k]||0)+1; lab[k]=m; }
+      var g=grams(r, lab); for(var x in g){ var k2='p:'+x; px[k2]=(px[k2]||0)+1; sig[k2]=((sig[k2]||0)*31+ix+7)%2147483647; } });
+    var P=Object.keys(px).filter(function(k){ return px[k]>=4 && px[k]<act.length; });
+    var words=function(k){ return +k.charAt(2); }, body=function(k){ return ' '+k.slice(3)+' '; };
+    /* the same set of cards under several tags → keep the longest wording */
+    var bySig={}; P.forEach(function(k){ var s2=px[k]+':'+sig[k], o=bySig[s2]; if(!o || words(k)>words(o)) bySig[s2]=k; });
+    P=Object.keys(bySig).map(function(s2){ return bySig[s2]; });
+    /* a tag that is only a piece of a longer one covering (nearly) the same cards adds nothing */
+    P=P.filter(function(k){ return !P.some(function(o){ return o!==k && words(o)>words(k) && body(o).indexOf(body(k))>=0 && px[o]>=px[k]*0.8; }); });
+    var out=Object.keys(st).filter(function(k){ return st[k]>=2 && st[k]<act.length; }).map(function(k){ return { k:k, l:lab[k], n:st[k] }; })
+      .concat(P.map(function(k){ return { k:k, l:lab[k], n:px[k] }; }));
+    return out.sort(function(a,b){ return b.n-a.n || String(a.l).localeCompare(String(b.l)); }).slice(0,16);
+  }
+  function tagHit(r, tag){ if(!tag) return true; var kind=tag.slice(0,2), v=tag.slice(2); if(kind==='s:') return tagKey(r.model)===v; return !!grams(r)[v]; }
+  function setTag(t){ S.tag=(S.tag===t)?'':t; paintBoard(); }
+  function viewRows(){
+    var base=filterRows(), q=String(S.q||'').trim().toLowerCase();
+    if(S.tag && !tagList(base).some(function(t){ return t.k===S.tag; })) S.tag='';
+    var out=base;
+    if(S.tag) out=out.filter(function(r){ return tagHit(r, S.tag); });
+    if(q) out=out.filter(function(r){ return String(r.handle||'').toLowerCase().indexOf(q)>=0 || String(r.model||'').toLowerCase().indexOf(q)>=0 || String(vaName(ownerOf(r))).toLowerCase().indexOf(q)>=0; });
+    return { base:base, rows:out, narrowed:!!(S.tag || q) };
+  }
+  function tagBar(base){
+    var T=tagList(base); if(!T.length) return '';
+    return '<div class="ds-tags"><span class="ds-tl">Quick tags</span>'+T.map(function(t){ return '<button class="vpill'+(S.tag===t.k?' on':'')+'" onclick="DS.setTag(\''+jsq(t.k)+'\')">'+esc(t.l)+' · '+t.n+'</button>'; }).join('')+
+      (S.tag?'<button class="vpill" onclick="DS.setTag(\''+jsq(S.tag)+'\')">Clear ×</button>':'')+'</div>';
+  }
+  function bulkMine(items){ var mine=String((USER&&USER.id)||'').toLowerCase(); return isOwner()?items:items.filter(function(r){ return ownerOf(r)===mine; }); }
+  async function moveAll(st){
+    var nx=NEXT[st]; if(!nx || S.bulk) return;
+    var V=viewRows(); if(!V.narrowed){ toast('Pick a quick tag or search first — then the whole view can move together.'); return; }
+    var L=bulkMine(V.rows.filter(function(r){ return r.status===st; })); if(!L.length){ toast('None of your cards in this column.'); return; }
+    if(!confirm('Move '+L.length+' card'+(L.length===1?'':'s')+' in view\n\n'+nx[1]+'\n\nOnly do this when it is true for every one of them.')) return;
+    if(!(await linkGate(CL(), 'Moving cards'))) return;
+    S.bulk={ st:st, done:0, tot:L.length, bad:0 }; paintBoard();
+    var i=0;
+    async function worker(){ while(i<L.length){ var r=L[i++]; try{ var d=await paUpdate(r.id, { status:nx[0] }); if(d&&d.ok) r.status=nx[0]; else S.bulk.bad++; }catch(e){ S.bulk.bad++; } S.bulk.done++; var el=$('ds-bulk'); if(el) el.textContent='Moving '+S.bulk.done+' / '+S.bulk.tot+'…'; } }
+    await Promise.all([worker(), worker(), worker()]);
+    var bad=S.bulk.bad, ok=S.bulk.tot-bad; S.bulk=null;
+    toast(ok+' card'+(ok===1?'':'s')+' moved → '+nx[0]+(bad?' · '+bad+' could not be saved — try those again':''));
+    load();
+  }
   function kmenu(items){
     return '<details class="kmenu" onclick="event.stopPropagation()"><summary>⋯</summary><div class="dd">'+items.map(function(it){
       if(it==='---') return '<div class="sep"></div>';
@@ -2162,10 +2233,9 @@ var DS=(function(){
   }
   function board(){
     if(!S.loaded) return '<div class="muted" style="padding:8px">'+(S.err?esc(S.err):'Loading the board…')+'</div>';
-    var base=filterRows(), q=String(S.q||'').trim().toLowerCase();
-    if(q) base=base.filter(function(r){ return String(r.handle||'').toLowerCase().indexOf(q)>=0 || String(r.model||'').toLowerCase().indexOf(q)>=0 || String(vaName(ownerOf(r))).toLowerCase().indexOf(q)>=0; });
+    var V=viewRows(), base=V.rows;
     var defs=[['waiting','Waiting for Files'],['editing','Editing — Photoshop'],['drive','Drive Uploaded'],['shopify','Shopify Listing'],['website','Published — Website'],['hold','On Hold'],['issue','Issue Found']];
-    return '<div class="cols">'+defs.map(function(df){
+    return tagBar(V.base)+(S.bulk?'<div class="ds-bulkbar" id="ds-bulk">Moving '+S.bulk.done+' / '+S.bulk.tot+'…</div>':'')+'<div class="cols">'+defs.map(function(df){
       var st=df[0], items=base.filter(function(r){ return r.status===st; });
       if((st==='hold'||st==='issue') && !items.length) return '';
       var cards=items.map(function(r){
@@ -2181,7 +2251,8 @@ var DS=(function(){
         return '<div class="acct"><div style="display:flex;align-items:center;gap:6px;"><b style="flex:1;min-width:0">'+esc(r.handle)+'</b>'+kmenu(menu)+'</div>'+
           '<div class="who">'+(r.model?esc(r.model)+' · ':'')+esc(vaName(ownerOf(r)))+((st==='hold'||st==='issue')&&r.meta&&r.meta.prev?(' · was: '+esc(r.meta.prev)):'')+'</div><div class="btns">'+btns+'</div></div>';
       }).join('');
-      return '<div class="col '+st+'"><h3><i></i>'+df[1]+' · '+items.length+'</h3>'+(cards||'<div class="muted">None.</div>')+'</div>';
+      var bn=(V.narrowed && NEXT[st] && !S.bulk)?bulkMine(items).length:0;
+      return '<div class="col '+st+'"><h3><i></i>'+df[1]+' · '+items.length+'</h3>'+(bn>1?'<button class="ds-all" onclick="DS.moveAll(\''+st+'\')" title="'+esc(NEXT[st][1])+' — every card in view">Move all '+bn+' in view →</button>':'')+(cards||'<div class="muted">None.</div>')+'</div>';
     }).join('')+'</div>';
   }
   function render(host){
@@ -2278,7 +2349,7 @@ var DS=(function(){
       return { emp:k.toUpperCase(), days:Object.keys(o.days).length, prod:null, qa:null, res:(o.pub+o.open)>=3?hubR1(o.pub/(o.pub+o.open)*100):null,
         why:{ prod:'not measured here', qa:'not measured here', res:o.pub+' published this month · '+o.open+' still in the pipeline' } }; });
   }
-  return { id:'design-shopify', S:S, load:load, render:render, paint:paint, paintCached:paintCached, owners:owners, monthScores:monthScores,
+  return { id:'design-shopify', S:S, setTag:setTag, moveAll:moveAll, _t:{ tagList:tagList, tagHit:tagHit, viewRows:viewRows, grams:grams }, load:load, render:render, paint:paint, paintCached:paintCached, owners:owners, monthScores:monthScores,
            setFilter:setFilter, setQ:setQ, add:add, move:move, pause:pause, resume:resume, del:del,
            qcOpen:qcOpen, qcTick:qcTick, qcClose:qcClose, qcPublish:qcPublish };
 })();
@@ -4713,8 +4784,13 @@ var P2=(function(){
   }
 
   /* ── end of shift ── */
-  function eosItems(emp, d){
+  function eosItems(emp, d, raw){
     var c=checkSet(emp, d), e=engState(emp, d), D=dayOf(emp, d), t=D.eos_t||{};
+    var L=eosItems0(emp, d, c, e, D, t), all=(!raw && D.eos && D.eos.all) ? D.eos.all : null;
+    if(all) L.forEach(function(x){ if(!x.ok){ x.ok=true; x.sub='not done — routine changed'; x.skip=true; } });
+    return L;
+  }
+  function eosItems0(emp, d, c, e, D, t){
     return [
       { t:'Clocked in and completed the Before Shift Checklist', ok:stepDone(emp,'check',d) },
       { t:'Checked all assigned account statuses', ok:c.tot>0 && c.set>=c.tot },
@@ -4732,6 +4808,27 @@ var P2=(function(){
     if(isOwner()) return; var d=today();
     await dayPatch(d, function(D){ D.eos_t=D.eos_t||{}; if(D.eos_t[key]) delete D.eos_t[key]; else D.eos_t[key]=new Date().toISOString(); });
   }
+  /* Dec 4 · innovation (JMB010, November): "Done all" for days Ricardo changes the routine. The checklist ticks itself
+     from the standard day, so on a changed day lines like the approval calls or the 15-minute engagement stayed open.
+     "Done all" asks for a reason, marks every line done and submits. The reason is saved with the checklist and shown
+     to the owner beside that day's QA, with how many times it was used this month. On those days the automatic QA
+     rules don't deduct for the routine lines (engagement, drafting, the two calls) — the before-shift check and
+     posting approved content still count, because the client's deliverable doesn't change with the routine. */
+  var EOS_WHY=['Routine changed per Sir Ricardo','Ricardo was not available today','Accounts could not be used today','Other'];
+  function eosAllOpen(on){ S.eosAll=!!on; paint(); }
+  async function eosAllGo(){
+    if(isOwner()) return; var d=today(), L=eosItems(me(), d, true);
+    var pick=String(($('p2-why')||{}).value||''), txt=String(($('p2-why-t')||{}).value||'').trim().slice(0,200);
+    if(!pick){ toast('Pick the reason first.'); return; }
+    if(txt.length<8){ toast('Say what changed today in a few words — the owner reads it beside your QA.'); return; }
+    var skipped=L.filter(function(x){ return !x.ok && !x.opt; }).map(function(x){ return x.t; });
+    if(TM.run){ if(TM.run.ends){ toast('The 15-minute engagement is still running — let it finish or stop it first.'); return; } await pause(); }
+    S.eosAll=false;
+    await dayPatch(d, function(D){ var now=new Date().toISOString(); D.eos_t=D.eos_t||{}; if(!D.eos_t.gc) D.eos_t.gc=now; if(!D.eos_t.sheet) D.eos_t.sheet=now;
+      D.eos={ at:now, miss:0, all:{ why:pick, note:txt, n:skipped.length, items:skipped.slice(0,10) } }; }, 'End-of-shift checklist submitted — reason saved.');
+  }
+  function eosAllOf(emp, d){ var e=dayOf(emp, d).eos; return (e && e.all) ? e.all : null; }
+  function eosAllMonth(emp, date){ var m=String(date||today()).slice(0,7), r=vaRow(emp), dd=(r&&r.meta&&r.meta.d)||{}, n=0; Object.keys(dd).forEach(function(k){ if(k.slice(0,7)===m && dd[k] && dd[k].eos && dd[k].eos.all) n++; }); return n; }
   async function eosSubmit(){
     if(isOwner()) return; var d=today(), L=eosItems(me(), d);
     if(L.some(function(x){ return x.man && !x.ok; })){ toast('Tick the last two lines first — the group chat and the tracking sheet.'); return; }
@@ -4786,15 +4883,16 @@ var P2=(function(){
     accts().forEach(function(a){ var L=aLog(a, date); [L.eng&&L.eng.by, L.pby, L.stBy].forEach(function(x){ if(x) who[up(x)]=1; }); });
     return Object.keys(who).filter(function(k){ return OWNER_IDS.indexOf(k)<0; }).sort().map(function(emp){
       var D=dayOf(emp, date), s=D.s||{}, issues=[], score=10, c=checkSet(emp, date), e=engState(emp, date), po=postsOf(emp, date);
-      var chk=s.check||{};
+      var chk=s.check||{}, all=eosAllOf(emp, date), nd=all?' (no deduction — routine changed)':'';
+      if(all) issues.push('Done all used — '+all.why+(all.note?': “'+all.note+'”':'')+' · '+all.n+' line'+(all.n===1?'':'s')+' not done · used '+eosAllMonth(emp, date)+'× this month');
       if(!chk.done){ issues.push('Before-shift check not done'); score-=3; }
       else {
         if(c.set<c.tot){ issues.push((c.tot-c.set)+' account'+(c.tot-c.set>1?'s':'')+' without a status in the check'); score-=0.5; }
         if(c.bad.length && !chk.gc){ issues.push(c.bad.length+' flagged account'+(c.bad.length>1?'s':'')+' not marked as raised in the group chat'); score-=1; }
       }
-      if(e.tot && e.done<e.tot){ var m=e.tot-e.done; issues.push(m+' account'+(m>1?'s':'')+' without the 15-minute engagement'); score-=Math.min(3, m); }
-      if(!stepDone(emp, 'draft', date)){ issues.push('Today\'s drafting not finished'); score-=1; }
-      ['call1','call2'].forEach(function(k, i){ var x=s[k]||{}; if(!x.done && !x.na){ issues.push('Approval call '+(i+1)+' not logged (done or Ricardo unavailable)'); score-=0.5; } if(x.early){ issues.push('Approval call '+(i+1)+' started before engagement was finished'); score-=0.5; } });
+      if(e.tot && e.done<e.tot){ var m=e.tot-e.done; issues.push(m+' account'+(m>1?'s':'')+' without the 15-minute engagement'+nd); if(!all) score-=Math.min(3, m); }
+      if(!stepDone(emp, 'draft', date)){ issues.push('Today\'s drafting not finished'+nd); if(!all) score-=1; }
+      ['call1','call2'].forEach(function(k, i){ var x=s[k]||{}; if(!x.done && !x.na){ issues.push('Approval call '+(i+1)+' not logged (done or Ricardo unavailable)'+nd); if(!all) score-=0.5; } if(x.early){ issues.push('Approval call '+(i+1)+' started before engagement was finished'); score-=0.5; } });
       var ap=approved(emp, date);
       if(ap && !stepDone(emp, 'post', date)){ issues.push('Approved content not marked as posted'); score-=2; }
       if(!ap && (s.call1||{}).na && (s.call2||{}).na) issues.push('Ricardo unavailable on both calls — nothing could be posted (no deduction)');
@@ -4958,7 +5056,12 @@ var P2=(function(){
       L.map(function(x){ var cls=x.ok?'ok':(x.opt?'opt':'');
         var box=x.man&&!isOwner()?'<input type="checkbox" '+(x.ok?'checked ':'')+'onclick="event.preventDefault();P2.eosTick(\''+x.man+'\')">':'<span class="bx">'+(x.ok?'✓':'')+'</span>';
         return '<label class="p2-ei '+cls+(x.man?' man':'')+'">'+box+'<span>'+esc(x.t)+(x.sub?' <small>'+esc(x.sub)+'</small>':'')+(x.opt&&!x.ok?' <small>optional</small>':'')+'</span></label>'; }).join('')+
-      (isOwner()?'':'<div class="p2-er"><button class="btn sm" onclick="P2.eosSubmit()">'+(D.eos?'Submit again':'Submit end of shift')+'</button></div>')+'</div>';
+      (D.eos && D.eos.all?'<div class="p2-all done"><b>Done all · '+esc(D.eos.all.why)+'</b><span>'+esc(D.eos.all.note||'')+'</span></div>':'')+
+      (isOwner()?'':(S.eosAll?'<div class="p2-all"><b>Done all — the routine changed today</b><span>Marks every line done and submits. Your reason is saved with the checklist and shown to the owner beside today\'s QA.</span>'+
+          '<div class="p2-allr"><select id="p2-why"><option value="">Reason…</option>'+EOS_WHY.map(function(w){ return '<option>'+esc(w)+'</option>'; }).join('')+'</select>'+
+          '<input id="p2-why-t" maxlength="200" placeholder="What changed today? e.g. no approval calls, Ricardo asked for drafts only" onkeydown="if(event.key===\'Enter\')P2.eosAllGo()">'+
+          '<button class="btn sm" onclick="P2.eosAllGo()">Mark all done + submit</button><button class="btn sm sec" onclick="P2.eosAllOpen(false)">Cancel</button></div></div>':
+        '<div class="p2-er"><button class="btn sm sec" onclick="P2.eosAllOpen(true)" title="For days Ricardo changes the routine — asks for a reason">Done all — routine changed</button><button class="btn sm" onclick="P2.eosSubmit()">'+(D.eos?'Submit again':'Submit end of shift')+'</button></div>'))+'</div>';
   }
   function viewMyDay(){
     var d=today();
@@ -4970,7 +5073,7 @@ var P2=(function(){
     var steps=STEPS.map(function(x){ var o=x.k==='eng'?{ done:e.tot && e.done>=e.tot }:(s[x.k]||{}), ok=x.k==='eng'?o.done:!!o.done, na=!!o.na, t=x.k==='eng'?(e.done+'/'+e.tot):(o.secs?dur(o.secs):'');
       return '<span class="p2-ts '+(ok?'ok':(na?'na':(t&&x.k!=='eng'?'part':'')))+'" title="'+esc(x.name)+'"><i>'+x.n+'</i>'+(na?'n/a':esc(t||'—'))+'</span>'; }).join('');
     return '<div class="card p2-tm"><div class="p2-th">'+avatar(emp,'a')+'<div><b>'+esc(vaName(emp))+'</b><small>'+esc(emp)+' · timed '+dur(timedSecs(emp, d))+'</small></div><span class="sp"></span>'+
-      (D.eos?chip('ok','End of shift ✓ '+fmtT(D.eos.at)):chip('mute','Shift open'))+'</div>'+
+      (D.eos?chip('ok','End of shift ✓ '+fmtT(D.eos.at))+(D.eos.all?chip('mute','Done all · '+esc(D.eos.all.why)):''):chip('mute','Shift open'))+'</div>'+
       '<div class="p2-tsr">'+steps+'</div><div class="p2-tf"><span>Check: <b>'+c.set+'/'+c.tot+'</b>'+(c.bad.length?' · '+c.bad.length+' flagged':'')+'</span><span>Posted: <b>'+po.reel+'</b> reels · <b>'+po.trial+'</b> trial · <b>'+po.story+'</b> stories</span><span>Approved: <b>'+(approved(emp, d)?'yes':'not yet')+'</b></span></div></div>';
   }
   function viewTeam(){
@@ -5047,9 +5150,9 @@ var P2=(function(){
   return { id:CID, S:S, T:T, load:load, render:render, paint:paint, paintCached:paintCached, owners:owners, monthScores:monthScores,
     setView:setView, addAcct:addAcct, setStatus:setStatus, reassign:reassign, del:del,
     start:start, engStart:engStart, stopEng:stopEng, pause:pause, finish:finish, moreTime:moreTime, setCheck:setCheck, setGc:setGc, post:post,
-    eosTick:eosTick, eosSubmit:eosSubmit, qaSave:qaSave, qaDate:qaDateSet, qaShift:qaShift,
+    eosTick:eosTick, eosSubmit:eosSubmit, eosAllOpen:eosAllOpen, eosAllGo:eosAllGo, qaSave:qaSave, qaDate:qaDateSet, qaShift:qaShift,
     tmStill:tmStill, tmTouch:tmTouch, tmRestore:tmRestore, timerOn:timerOn, timerInfo:timerInfo, _TM:TM,
-    _t:{ tick:tick, engFinish:engFinish, qaRows:qaRows, stepDone:stepDone, approved:approved, engState:engState, checkSet:checkSet, postsOf:postsOf, timedSecs:timedSecs, planDone:planDone, eosItems:eosItems, queue:function(){ return _q; } } };
+    _t:{ tick:tick, engFinish:engFinish, qaRows:qaRows, stepDone:stepDone, approved:approved, engState:engState, checkSet:checkSet, postsOf:postsOf, timedSecs:timedSecs, planDone:planDone, eosItems:eosItems, eosAllOf:eosAllOf, eosAllMonth:eosAllMonth, queue:function(){ return _q; } } };
 })();
 
 /* ═══════════ CLIENT: THREADS ALTS (Altz · Meta Threads text posting) — Jeth, Oct 15 ═══════════
