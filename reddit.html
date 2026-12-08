@@ -4341,7 +4341,7 @@ function daySnap(f){
    accounts that have work today, health checks left, sessions left, posts without a verdict. Reddit Central saves it
    to Supabase rc_eod_audit (one row per VA per work day) whenever it changes and every 4 minutes while it is open,
    so the portal always sees the same numbers the VA sees here. Posts are also checked on the backend (pc_eod). */
-var _eaK='', _eaAt=0, _eaBusy=false;
+var _eaK='', _eaAt=0, _eaBusy=false, _eaMine='', _eaFresh=0;
 function eaKarmaDone(r){ var m=M(r), kd=wdayOf(worksFor(r)); return String(m.mday||'')===kd || String(m.mday||'')===today(); }
 function eaHasWork(r, me){   // the account has sessions in today's target
   if(isHeld(r) || isParked(r) || isDead(r)) return false;
@@ -4363,13 +4363,44 @@ function eodAudit(){
     karma_missing:km.length, karma_list:km.slice(0,40).map(function(r){ return r.handle; }),
     hc_assigned:hcA, hc_left:hl.length, hc_list:hl.slice(0,40).map(function(r){ return r.handle; }), posts_unchecked:pu };
 }
-function eaPush(force){
+/* Dec 8 fix (Jeth: "Jamilla can't do EOD every day"). JMB035's End of Day was clean when she pressed it on Dec 4, 5 and 6,
+   and "not approved" 90 seconds later each time (Joana once, Dec 7): by then this row said "karma not recorded on 16
+   accounts, nothing done". A SECOND copy of the tool was open under her login (the portal's Side by side frame, or an
+   old tab). A copy in the background stops refreshing its board (smartPoll) but kept re-sending its report every
+   4 minutes — the board as it was hours ago — over the report of the copy she was working in, and it also sent one the
+   moment she came back to it, before its board had refreshed.
+   Now a page looks at who wrote the report last before it writes:
+     • this page wrote it last → it writes as before;
+     • another copy wrote it last and this page is in the background → it stays quiet (the copy in use keeps the report);
+     • another copy wrote it last and this page is in front → it re-reads the board first, then writes what is true now.
+   So a report can no longer be replaced by an older picture of the day. */
+async function eaPush(force){
   if(_eaBusy) return; var o=eodAudit(); if(!o) return;
   var k=JSON.stringify(o); if(!force && k===_eaK && Date.now()-_eaAt<4*60000) return;
   _eaBusy=true;
-  fetch(SB_URL+'/rest/v1/rc_eod_audit?on_conflict=employee_id,day', { method:'POST',
-    headers:{ apikey:SB_KEY, Authorization:'Bearer '+SB_KEY, 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=minimal' },
-    body:k }).then(function(r){ if(r.ok){ _eaK=k; _eaAt=Date.now(); } }).catch(function(){}).then(function(){ _eaBusy=false; });
+  try{
+    var H={ apikey:SB_KEY, Authorization:'Bearer '+SB_KEY }, cur=null;
+    try{
+      var g=await fetch(SB_URL+'/rest/v1/rc_eod_audit?select=at&employee_id=eq.'+encodeURIComponent(o.employee_id)+'&day=eq.'+encodeURIComponent(o.day)+'&limit=1', { headers:H, cache:'no-store' });
+      if(!g.ok) return;                                   // can't see who wrote last → never write blind; next round
+      var a=await g.json(); cur=(Array.isArray(a) && a[0]) || null;
+    }catch(_g){ return; }
+    if(cur && String(cur.at||'')!==_eaMine){              // another copy under this login wrote last (or this page has just opened)
+      if(document.hidden) return;                         // in the background → stay quiet
+      if(Date.now()-_eaFresh>20000){                      // in front → make sure this board is not behind before it speaks
+        await loadAll(true);
+        if(Object.keys(ALL_ERR||{}).length) return;
+        _eaFresh=Date.now();
+        try{ if(!rcBusyEditing()) renderAuto(); }catch(_r){}
+        o=eodAudit(); if(!o) return; k=JSON.stringify(o);
+      }
+    }
+    var r=await fetch(SB_URL+'/rest/v1/rc_eod_audit?on_conflict=employee_id,day&select=at', { method:'POST',
+      headers:{ apikey:SB_KEY, Authorization:'Bearer '+SB_KEY, 'Content-Type':'application/json', Prefer:'resolution=merge-duplicates,return=representation' },
+      body:k });
+    if(r.ok){ _eaK=k; _eaAt=Date.now(); try{ var w=await r.json(); if(Array.isArray(w) && w[0] && w[0].at) _eaMine=String(w[0].at); }catch(_w){} }
+  }catch(e){}
+  finally{ _eaBusy=false; }
 }
 var _eaQ=0; function eaSoon(){ if(_eaQ) return; _eaQ=setTimeout(function(){ _eaQ=0; try{ eaPush(false); }catch(e){} }, 1500); }
 setInterval(function(){ try{ eaPush(false); }catch(e){} }, 60000);
