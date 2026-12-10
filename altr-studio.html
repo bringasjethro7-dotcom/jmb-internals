@@ -713,6 +713,7 @@ function phoneStatus(ph){ var p=phoneOf(ph); var s=String(p&&p.status||'disconne
 function isDown(ph){ var s=phoneStatus(ph); return s==='disconnected'||s==='hold'; }           // out of every target
 function downReason(ph){ var p=phoneOf(ph); var s=phoneStatus(ph); return s==='hold'?('On hold'+(p&&p.reason?' — '+p.reason:'')):(s==='disconnected'?'Disconnected':''); }
 function isActiveAcct(a){ return !a.status || String(a.status).toLowerCase()==='active'; }
+function isParked(a){ return String(a&&a.status||'').toLowerCase()==='not_running'; }   // Dec 10: parked = not on the running list. Not a problem to fix, so it is not counted as "not active".
 function acctLabel(st){ st=String(st||'active').toLowerCase(); var m=ACCT_ST.filter(function(x){ return x[0]===st; })[0]; return m||[st, st.replace(/_/g,' '), '#4b5164', '#f1f2f7']; }
 function noteFor(a){ var r=(STATE.acctnotes||[]).filter(function(x){ return keyOf(x)===keyOf(a); })[0]; return r?{ n1:String(r.note||''), n2:String(r.note2||''), n3:String(r.note3||''), n4:String(r.note4||'') }:{ n1:'',n2:'',n3:'',n4:'' }; }
 function sortAcc(a,b){ return fnum(a.phone)-fnum(b.phone) || fnum(a.user)-fnum(b.user) || fnum(a.acct)-fnum(b.acct) || String(a.handle).localeCompare(String(b.handle)); }
@@ -1064,7 +1065,7 @@ function vDelivery(){
   phs.forEach(function(ph){
     var list=byPhone[ph], dn=isDown(ph), st=phoneStatus(ph);
     if(PF.st==='hold' && !dn) return; if((PF.st==='todo'||PF.st==='done') && dn) return; if(PF.st==='all' && dn && !PF.down) return;
-    var act=list.filter(isActiveAcct), off=list.length-act.length, done=act.filter(function(a){ var r=map[keyOf(a)]; return r&&cellAt(r.cells,0)==='2'; }).length, pct=act.length?Math.round(done/act.length*100):0;
+    var act=list.filter(isActiveAcct), off=list.filter(function(a){ return !isActiveAcct(a) && !isParked(a); }).length, done=act.filter(function(a){ var r=map[keyOf(a)]; return r&&cellAt(r.cells,0)==='2'; }).length, pct=act.length?Math.round(done/act.length*100):0;
     // not-active accounts (logged out, suspended…) are not posted — they live on Fleet, where their status gets fixed (Jeth, Oct 5)
     var rows=act.filter(function(a){ var r=map[keyOf(a)], d=!!(r&&cellAt(r.cells,0)==='2'); if(PF.st==='todo') return !d; if(PF.st==='done') return d; return true; });
     if(!rows.length && !(PF.st==='all' && off)) return;
@@ -1205,7 +1206,7 @@ function vSourcing(){
     '</div>';
   var accts=(STATE.accounts||[]).filter(function(a){ return !set || set[String(a.phone)]; }).sort(sortAcc);
   var q=SF.q.trim().toLowerCase(); if(q) accts=accts.filter(function(a){ return String(a.handle).toLowerCase().indexOf(q)>=0; });
-  var offBy={}; accts.forEach(function(a){ if(!isActiveAcct(a)) offBy[String(a.phone)]=(offBy[String(a.phone)]||0)+1; });
+  var offBy={}; accts.forEach(function(a){ if(!isActiveAcct(a) && !isParked(a)) offBy[String(a.phone)]=(offBy[String(a.phone)]||0)+1; });
   accts=accts.filter(isActiveAcct);   // not-active accounts are sourced nowhere — they wait on Fleet until their status is fixed (Jeth, Oct 5)
   accts=accts.filter(function(a){ var r=map[keyOf(a)], n=srcLen(r); if(!lead && !n) return false; if(SF.st==='red') return r&&countAt(r.cells,n,1)>0; if(SF.st==='queued') return r&&countAt(r.cells,n,2)>0; return true; });
   var byPhone={}; accts.forEach(function(a){ (byPhone[a.phone]=byPhone[a.phone]||[]).push(a); });
