@@ -294,6 +294,8 @@ main{margin-left:var(--sidew);padding:18px 26px 90px;max-width:1500px}
 .ar .notes input.has{border-color:rgba(198,255,77,.4);background:rgba(198,255,77,.06)}
 .ar .audsel{padding:6px 8px;font-size:11.5px;max-width:180px;color:var(--ink2)}
 .ar .audsel.has{border-color:rgba(255,61,154,.5);color:#ffd1e6;background:rgba(255,61,154,.1)}
+.ar .capb{flex:none;opacity:.6} .ar .capb.has{opacity:1;border-color:rgba(198,255,77,.45);background:rgba(198,255,77,.07);color:var(--lime)}
+.capc{display:flex;gap:12px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line2);border-radius:14px;margin-bottom:9px;background:rgba(255,255,255,.03)} .capc .capx{flex:1;min-width:0} .capc .capt{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;font-weight:600;user-select:text;-webkit-user-select:text} .capc small{display:block;margin-top:4px;color:var(--ink3);font-size:11px;font-weight:600} .capnone{padding:14px;border:1px dashed var(--line2);border-radius:14px;color:var(--ink2);font-size:13px}
 .ar .cnt{font-size:11.5px;font-weight:800;color:var(--ink3);white-space:nowrap} .ar .cnt b{color:var(--ink)}
 .ar .tag{font-size:10.5px;font-weight:800;color:#fde68a;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);border-radius:100px;padding:2px 8px;cursor:pointer}
 .grp{margin-bottom:12px;overflow:hidden}
@@ -1231,9 +1233,49 @@ function vSourcing(){
   });
   return h;
 }
+/* CAPTIONS (Dec 10, Jeth): the caption is the text that goes on an account's videos. It sits on the account itself (caption + theme,
+   loaded from the Theme master sheet) and opens from a button on every Sourcing row, so nobody needs the sheet in another tab.
+   A caption written as "1. … 2. …" is shown as separate lines; a blank (___) is filled in with the account's theme. */
+var CAP_VIEW=[];
+function capHas(a){ return !!(String((a&&a.caption)||'').trim() || String((a&&a.theme)||'').trim()); }
+function capLines(a){
+  var cap=String((a&&a.caption)||'').replace(/\r/g,'').trim(), theme=String((a&&a.theme)||'').trim(); if(!cap) return [];
+  var parts=(/^1\s*[.)]/.test(cap) && /\s2\s*[.)]/.test(cap)) ? cap.split(/(?:^|\s)\d{1,2}\s*[.)]\s*/).map(function(x){ return x.trim(); }).filter(Boolean) : [cap];
+  return parts.map(function(p){ var blank=/_{2,}/.test(p); return { text:(blank&&theme)?p.replace(/_{2,}/g, theme):p, filled:!!(blank&&theme), blank:!!(blank&&!theme) }; });
+}
+function openCaption(k){
+  var a=acctByKey(k); if(!a) return; var lines=capLines(a), theme=String(a.theme||'').trim(); CAP_VIEW=lines.map(function(l){ return l.text; });
+  var h='<div class="md-h"><h3>Caption · @'+esc(a.handle)+'</h3><p>The text that goes on this account\'s videos.'+(theme?' Theme: <b>'+esc(theme)+'</b>':'')+'</p></div><div class="md-b">';
+  if(!lines.length) h+='<div class="capnone">No caption saved for this account yet.'+(isLead()?' Add one with Edit.':' Ask a lead to add it.')+'</div>';
+  lines.forEach(function(l,i){ h+='<div class="capc"><div class="capx"><div class="capt">'+esc(l.text)+'</div>'+(l.filled?'<small>The blank is filled in with the theme.</small>':(l.blank?'<small>Fill the blank with what this account posts.</small>':''))+'</div><button class="btn sm pri" onclick="capCopy('+i+',this)">Copy</button></div>'; });
+  h+='</div><div class="md-f">'+(isLead()?'<button class="btn sec" onclick="capEdit(\''+jsq(k)+'\')">Edit</button>':'')+'<button class="btn sec" onclick="closeModal(false)">Close</button></div>';
+  openModal(h);
+}
+function capCopyOld(t){ var ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); return ok; }
+function capCopy(i, btn){
+  var t=CAP_VIEW[i]; if(t==null) return;
+  var done=function(){ if(btn){ btn.textContent='Copied'; setTimeout(function(){ btn.textContent='Copy'; },1400); } toast('Caption copied'); };
+  var old=function(){ if(capCopyOld(t)) done(); else toast('Could not copy — select the text instead'); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, old); else old();
+}
+function capEdit(k){
+  var a=acctByKey(k); if(!a || !isLead()) return;
+  openModal('<div class="md-h"><h3>Edit caption · @'+esc(a.handle)+'</h3><p>Number them (1. … 2. …) to keep more than one. Type ___ where the theme goes.</p></div><div class="md-b"><div class="fld"><label>Theme — what this account posts</label><input class="inp" id="cap-th" maxlength="200" value="'+esc(a.theme||'')+'"></div><div class="fld"><label>Caption</label><textarea class="inp" id="cap-tx" rows="6" maxlength="2000" style="width:100%;resize:vertical">'+esc(a.caption||'')+'</textarea></div></div><div class="md-f"><button class="btn sec" onclick="openCaption(\''+jsq(k)+'\')">Back</button><button class="btn pri" onclick="capSave(\''+jsq(k)+'\')">Save</button></div>');
+}
+async function capSave(k){
+  var a=acctByKey(k); if(!a) return; var cap=$('cap-tx').value, th=$('cap-th').value.trim();
+  try{
+    var d=await apiPost({ action:'account_caption', phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, caption:cap, theme:th });
+    if(d&&d.error){ toast(d.error==='unknown action'?'Captions need the backend update first':(d.error==='LEAD_ONLY'?'Only a lead can edit captions':d.error)); return; }
+    a.caption=(d&&d.caption!==undefined)?d.caption:cap.trim(); a.theme=(d&&d.theme!==undefined)?d.theme:th;
+    toast('Caption saved'); renderView(); openCaption(k);
+  }catch(e){ toast('Save failed'); }
+}
 function srcRow(a, r){
   var k=keyOf(a), n=srcLen(r), lead=isLead(), st=acctLabel(a.status);
   var h='<div class="ar" data-k="'+esc(k)+'"><div class="h"><b>@'+esc(a.handle)+'</b><small>U'+esc(a.user)+' · A'+esc(a.acct)+'</small></div>';
+  var hasCap=capHas(a);
+  h+='<button class="btn sm sec capb'+(hasCap?' has':'')+'" onclick="openCaption(\''+jsq(k)+'\')" title="'+(hasCap?'The caption (text on the video) for this account':'No caption saved for this account yet')+'">Caption</button>';
   if(!isActiveAcct(a)) h+='<span class="pill" style="background:'+st[3]+';color:'+st[2]+'">'+esc(st[1])+'</span>';
   h+='<span class="cnt"><b>'+countAt(r&&r.cells,n,2)+'</b> queued · <b>'+countAt(r&&r.cells,n,1)+'</b> red</span>';
   h+='<div class="cells" style="flex:1">';
