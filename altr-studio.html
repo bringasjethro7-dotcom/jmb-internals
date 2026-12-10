@@ -498,7 +498,7 @@ var ALTR_URL   = "https://script.google.com/macros/s/AKfycbxp7wcIf48urxm2DcPoNgd
 })();
 var OWNERS=['jmbeast','admin'], LEADS_DEFAULT=['jmb006','jmb013','jmb034'];
 var ACCT_TAGS=['Incorrect bio','Incorrect username','Duplicate','Fix highlights'];
-var ACCT_ST=[['active','Active','#047857','#ecfdf5'],['suspended','Suspended','#b45309','#fffbeb'],['logged_out','Logged out','#be123c','#fff1f2'],['restricted','Restricted','#7c2d12','#fff7ed'],['action_blocked','Action blocked','#9f1239','#fff1f2'],['under_review','Under review','#4338ca','#eef2ff']];
+var ACCT_ST=[['active','Active','#047857','#ecfdf5'],['suspended','Suspended','#b45309','#fffbeb'],['logged_out','Logged out','#be123c','#fff1f2'],['restricted','Restricted','#7c2d12','#fff7ed'],['action_blocked','Action blocked','#9f1239','#fff1f2'],['under_review','Under review','#4338ca','#eef2ff'],['not_running','Not running','#4b5164','#f1f2f7']];
 var PH_ST=[['connected','Connected'],['disconnected','Disconnected'],['issue','Has an issue'],['hold','On hold']];
 var SRC_QUEUE=15, CELLS_N=100;
 
@@ -726,8 +726,12 @@ function rosterPhones(list, id, name){
   });
   return out;
 }
-function myPostPhones(){ return rosterPhones(STATE.posters, myId(), myName()); }
-function mySrcPhones(){ return rosterPhones(STATE.sourcers, myId(), myName()); }
+/* Open floor (Dec 10 2026, Jeth): VAs are not assigned to phones any more — whoever signs in works on every phone.
+   A roster row (Settings → Team) still narrows the view for a person a lead does assign. */
+function allPhoneSet(){ var o={}; (STATE.phones||[]).forEach(function(p){ o[String(p.phone)]=true; }); return o; }
+function openFloor(o){ return Object.keys(o).length ? o : allPhoneSet(); }
+function myPostPhones(){ return openFloor(rosterPhones(STATE.posters, myId(), myName())); }
+function mySrcPhones(){ return openFloor(rosterPhones(STATE.sourcers, myId(), myName())); }
 function activeRoster(list){ return (list||[]).filter(function(s){ return String(s.active||'').toUpperCase()!=='FALSE' && (s.name||s.eid); }).sort(function(a,b){ return fnum(a.id)-fnum(b.id); }); }
 /* Andrea's tracker for a set of phones: total (in play) · posted · left · % · on hold */
 function postProgress(phoneSet){
