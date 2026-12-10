@@ -295,7 +295,7 @@ main{margin-left:var(--sidew);padding:18px 26px 90px;max-width:1500px}
 .ar .audsel{padding:6px 8px;font-size:11.5px;max-width:180px;color:var(--ink2)}
 .ar .audsel.has{border-color:rgba(255,61,154,.5);color:#ffd1e6;background:rgba(255,61,154,.1)}
 .ar .capb{flex:none;opacity:.6} .ar .capb.has{opacity:1;border-color:rgba(198,255,77,.45);background:rgba(198,255,77,.07);color:var(--lime)}
-.capc{display:flex;gap:12px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line2);border-radius:14px;margin-bottom:9px;background:rgba(255,255,255,.03)} .capc .capx{flex:1;min-width:0} .capc .capt{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;font-weight:600;user-select:text;-webkit-user-select:text} .capc small{display:block;margin-top:4px;color:var(--ink3);font-size:11px;font-weight:600} .capnone{padding:14px;border:1px dashed var(--line2);border-radius:14px;color:var(--ink2);font-size:13px}
+.capc{display:flex;gap:12px;align-items:flex-start;padding:12px 13px;border:1px solid var(--line2);border-radius:14px;margin-bottom:9px;background:rgba(255,255,255,.03)} .capc .capx{flex:1;min-width:0} .capc .capn{color:var(--lime);font-weight:800} .capc .capt{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.5;font-weight:600;user-select:text;-webkit-user-select:text} .capc small{display:block;margin-top:4px;color:var(--ink3);font-size:11px;font-weight:600} .capnone{padding:14px;border:1px dashed var(--line2);border-radius:14px;color:var(--ink2);font-size:13px}
 .ar .cnt{font-size:11.5px;font-weight:800;color:var(--ink3);white-space:nowrap} .ar .cnt b{color:var(--ink)}
 .ar .tag{font-size:10.5px;font-weight:800;color:#fde68a;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);border-radius:100px;padding:2px 8px;cursor:pointer}
 .grp{margin-bottom:12px;overflow:hidden}
@@ -1235,19 +1235,21 @@ function vSourcing(){
 }
 /* CAPTIONS (Dec 10, Jeth): the caption is the text that goes on an account's videos. It sits on the account itself (caption + theme,
    loaded from the Theme master sheet) and opens from a button on every Sourcing row, so nobody needs the sheet in another tab.
-   A caption written as "1. … 2. …" is shown as separate lines; a blank (___) is filled in with the account's theme. */
+   A caption written as "1. … 2. …" is shown as numbered lines (Copy leaves the number out); a blank (___) is filled in with the account's theme. */
 var CAP_VIEW=[];
 function capHas(a){ return !!(String((a&&a.caption)||'').trim() || String((a&&a.theme)||'').trim()); }
 function capLines(a){
   var cap=String((a&&a.caption)||'').replace(/\r/g,'').trim(), theme=String((a&&a.theme)||'').trim(); if(!cap) return [];
-  var parts=(/^1\s*[.)]/.test(cap) && /\s2\s*[.)]/.test(cap)) ? cap.split(/(?:^|\s)\d{1,2}\s*[.)]\s*/).map(function(x){ return x.trim(); }).filter(Boolean) : [cap];
-  return parts.map(function(p){ var blank=/_{2,}/.test(p); return { text:(blank&&theme)?p.replace(/_{2,}/g, theme):p, filled:!!(blank&&theme), blank:!!(blank&&!theme) }; });
+  var numd=(/^1\s*[.)]/.test(cap) && /\s2\s*[.)]/.test(cap));
+  var parts=[cap];
+  if(numd){ parts=[]; var rest=cap.replace(/^1\s*[.)]\s*/,''), nx=2; for(;;){ var mk=new RegExp('\\s'+nx+'\\s*[.)]\\s*(?=[^\\d\\s])').exec(rest); if(!mk) break; parts.push(rest.slice(0,mk.index).trim()); rest=rest.slice(mk.index+mk[0].length); nx++; } parts.push(rest.trim()); parts=parts.filter(Boolean); }   // only the next number in sequence starts a new line
+  return parts.map(function(p,i){ var blank=/_{2,}/.test(p); return { n:numd?(i+1):0, text:(blank&&theme)?p.replace(/_{2,}/g, theme):p, filled:!!(blank&&theme), blank:!!(blank&&!theme) }; });
 }
 function openCaption(k){
   var a=acctByKey(k); if(!a) return; var lines=capLines(a), theme=String(a.theme||'').trim(); CAP_VIEW=lines.map(function(l){ return l.text; });
   var h='<div class="md-h"><h3>Caption · @'+esc(a.handle)+'</h3><p>The text that goes on this account\'s videos.'+(theme?' Theme: <b>'+esc(theme)+'</b>':'')+'</p></div><div class="md-b">';
   if(!lines.length) h+='<div class="capnone">No caption saved for this account yet.'+(isLead()?' Add one with Edit.':' Ask a lead to add it.')+'</div>';
-  lines.forEach(function(l,i){ h+='<div class="capc"><div class="capx"><div class="capt">'+esc(l.text)+'</div>'+(l.filled?'<small>The blank is filled in with the theme.</small>':(l.blank?'<small>Fill the blank with what this account posts.</small>':''))+'</div><button class="btn sm pri" onclick="capCopy('+i+',this)">Copy</button></div>'; });
+  lines.forEach(function(l,i){ h+='<div class="capc"><div class="capx"><div class="capt">'+(l.n?'<span class="capn">'+l.n+'.</span> ':'')+esc(l.text)+'</div>'+(l.filled?'<small>The blank is filled in with the theme.</small>':(l.blank?'<small>Fill the blank with what this account posts.</small>':''))+'</div><button class="btn sm pri" onclick="capCopy('+i+',this)">Copy</button></div>'; });
   h+='</div><div class="md-f">'+(isLead()?'<button class="btn sec" onclick="capEdit(\''+jsq(k)+'\')">Edit</button>':'')+'<button class="btn sec" onclick="closeModal(false)">Close</button></div>';
   openModal(h);
 }
