@@ -1864,7 +1864,7 @@ function start(){
       api({ action:'rc_day_close', by:USER.id, catchup:'1' }).then(function(r){ if(r&&r.ok){ toast('Suicidal Op sessions recounted since Oct 25 — scorecard updated.'); if(VIEW==='prod'){ PQ.st=null; PQ.sc=null; PQ.key=''; renderView(); } } else { try{ localStorage.removeItem('rc_sxrc_31e'); }catch(_r){} } }).catch(function(){ try{ localStorage.removeItem('rc_sxrc_31e'); }catch(_r){} }); } }catch(_sx){}
   }).catch(function(){}); }catch(_bb){}
   if(isAdmin()){ DB.va='all'; TD.va='all'; }
-  if(!isAdmin()){ QZ.pending=!qzOptimistic(); quizCheck(); }   // SOP quiz gate — the tool opens when the current quiz is passed
+  /* SOP quiz gate retired (Dec 10 2026, Jeth) — the tool opens straight away for every VA; no quiz is fetched or shown. */
   paintTop(); paintCached();
   if(!ROWS.length) $('view').innerHTML='<div class="grid"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
   loadNames(); loadCfg().then(renderView); load(); loadAll(); smartPoll();
@@ -8950,7 +8950,7 @@ function vSettingsLists(){
   if(!SET){ SET=setDraft(); SET_SNAP=JSON.stringify(SET); }
   if(!SET.models) SET.models={};
   var h='<div class="hero"><div style="flex:1;min-width:240px"><h2>Settings</h2><p>The pick-lists VAs choose from when they log an account.</p></div><button class="btn sec" onclick="SET=null;renderView()">Discard changes</button><button class="btn pri" id="set-go" onclick="setSave()">Save settings</button></div>';
-  h+='<div class="ig">'+(isAdmin()?qzAdminCard():'')+'<div class="card pad s6"><div class="ch-h"><b>Company iPhones</b><span>every account traces back to one phone · each phone belongs to one base — Altz only for now</span></div>'+
+  h+='<div class="ig">'+'<div class="card pad s6"><div class="ch-h"><b>Company iPhones</b><span>every account traces back to one phone · each phone belongs to one base — Altz only for now</span></div>'+
     (SET.phones.length?SET.phones.map(function(p,i){
       return '<div class="row" style="margin-bottom:8px;flex-wrap:nowrap"><input class="inp" style="flex:1" value="'+esc(p.label)+'" placeholder="iPhone 13 · #2" oninput="SET.phones['+i+'].label=this.value">'+
         '<select class="sel" onchange="SET.phones['+i+'].model=this.value">'+['iPhone 12','iPhone 13','Other'].map(function(m){ return '<option'+(p.model===m?' selected':'')+'>'+m+'</option>'; }).join('')+'</select>'+
@@ -9242,7 +9242,7 @@ var QZ={ pending:false, gate:false, d:null, order:null, ans:[], res:null, busy:f
 function qzUid(){ return String(USER&&USER.id||'').toLowerCase(); }
 function qzOptimistic(){ try{ var v=localStorage.getItem('rc_quiz_last')||''; return !!v && localStorage.getItem('rc_quiz_ok_'+v+'_'+qzUid())==='1'; }catch(e){ return false; } }
 function qzRemember(ver){ try{ localStorage.setItem('rc_quiz_last', ver); localStorage.setItem('rc_quiz_ok_'+ver+'_'+qzUid(),'1'); }catch(e){} }
-function qzOn(){ return !isAdmin() && (QZ.gate || QZ.pending); }
+function qzOn(){ return false; }   // retired Dec 10 2026 (Jeth): no SOP quiz stands between a VA and the tool
 async function quizCheck(){
   if(!USER || isAdmin()){ QZ.pending=false; QZ.gate=false; return; }
   try{
