@@ -564,6 +564,10 @@ var _tt=null;
 function toast(m){ var t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(_tt); _tt=setTimeout(function(){ t.classList.remove('on'); },2600); }
 function phtParts(d){ var f=new Intl.DateTimeFormat('en-CA',{ timeZone:'Asia/Manila', year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false }); var o={}; f.formatToParts(d||new Date()).forEach(function(p){ o[p.type]=p.value; }); if(o.hour==='24') o.hour='00'; return o; }
 function phtToday(){ var o=phtParts(); return o.year+'-'+o.month+'-'+o.day; }
+/* Dec 12 (Jeth: "don't reset when it's 12 AM … reset it around 8 AM always — the completion rate"): the posting day runs 8:00 AM → 7:59 AM PHT.
+   Before 8 AM the board is still yesterday's, so the night team's boxes keep counting on the day they started. */
+var WORKDAY_HOUR=8;
+function workDay(){ var o=phtParts(new Date(Date.now()-WORKDAY_HOUR*3600e3)); return o.year+'-'+o.month+'-'+o.day; }
 function phtClock(){ var o=phtParts(); var h=parseInt(o.hour,10), ap=h>=12?'PM':'AM'; h=h%12||12; return h+':'+o.minute+' '+ap; }
 function fmtD(s){ s=String(s||'').slice(0,10); var d=new Date(s+'T00:00:00'); if(isNaN(d)) return s; return d.toLocaleDateString('en-US',{ month:'short', day:'numeric', year:'numeric' }); }
 function natName(n){ n=String(n||'').trim(); if(n.indexOf(',')>=0){ var p=n.split(','); return (p[1]||'').trim()+' '+(p[0]||'').trim(); } return n; }
@@ -718,7 +722,7 @@ function signOut(){ try{ sessionStorage.removeItem('altr2_user'); }catch(e){} lo
 document.addEventListener('keydown', function(e){ if(e.key==='Enter' && $('signin').style.display!=='none' && (e.target.id==='si-id'||e.target.id==='si-pin')) signIn(); });
 
 /* ── state ── */
-var STATE=null, VIEW='promos', DATE=phtToday(), ALL_ROLE_READY=false, OPEN={ src:{}, post:{}, sbox:{} }, DIRTY={};
+var STATE=null, VIEW='promos', DATE=workDay(), DATE_AUTO=true, ALL_ROLE_READY=false, OPEN={ src:{}, post:{}, sbox:{} }, DIRTY={};
 function markDirty(k){ DIRTY[k]=Date.now(); }
 async function loadCfg(){
   try{ var d=await apiGet({ action:'altr_cfg', by_id:myId() }, 0); if(d&&d.ok){ CFG=d; BE_VER=d.version||''; ROLE=d.role||roleOf(myId()); return; } }catch(e){}
@@ -746,6 +750,7 @@ async function loadState(quiet){
   finally{ _stLoading=false; }
 }
 function livePoll(){
+  if(dayTurn()) return;
   if(!STATE || document.hidden || PENDING>0 || Date.now()-LAST_ACT<4000 || cellsBusy()) return;
   var ae=document.activeElement; if(ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT') && ae.type!=='checkbox') return;
   loadState(true);
@@ -754,7 +759,7 @@ function livePoll(){
    screens now refresh every 15 s for a lead and 25 s for a VA, one load at a time, and every screen shows when it was last
    updated. A refresh that brings nothing new leaves the screen alone (no flicker). */
 var STATE_AT=0, STATE_TRY=0, _stLoading=false;
-function pollEvery(){ if(DATE!==phtToday()) return 90000; return (VIEW==='promos'||VIEW==='delivery'||VIEW==='sourcing'||VIEW==='reel')?(isLead()?15000:25000):60000; }
+function pollEvery(){ if(DATE!==workDay()) return 90000; return (VIEW==='promos'||VIEW==='delivery'||VIEW==='sourcing'||VIEW==='reel')?(isLead()?15000:25000):60000; }
 function stSig(d){ try{ return JSON.stringify([d.date,d.posting,d.acctnotes,d.sourcelog,d.phones,d.accounts,d.audios,d.audio_history,d.promo_posts,d.reposts,d.repost_history,d.repost_schedule,d.posters,d.sourcers]); }catch(e){ return ''; } }
 function liveAge(){ if(!STATE_AT) return '…'; var x=Math.max(0,Math.round((Date.now()-STATE_AT)/1000)); return x<4?'just now':(x<90?x+' s ago':Math.floor(x/60)+' min ago'); }
 function liveStamp(){ var els=document.querySelectorAll('.live-age'); for(var i=0;i<els.length;i++){ els[i].textContent=liveAge(); var q=els[i].parentNode; if(q&&q.classList) q.classList.toggle('stale', !!STATE_AT && Date.now()-STATE_AT>120000); } }
@@ -886,9 +891,11 @@ function renderView(){
   if(keep&&$(keep)){ var el=$(keep); try{ el.focus(); if(pos!=null) el.setSelectionRange(pos,pos); }catch(_){} }
 }
 function topBar(title, sub, extra){
-  return '<div class="top"><div><h1 class="h-d">'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><span class="sp"></span>'+(extra||'')+'<input type="date" value="'+esc(DATE)+'" onchange="setDate(this.value)" style="font-weight:700;padding:7px 10px">'+(DATE!==phtToday()?'<button class="btn sm sec" onclick="setDate(\''+phtToday()+'\')">Back to today</button>':liveChip()+'<span class="clock"><i></i>'+phtClock()+' PHT</span>')+'<div class="pres" id="pres"></div></div>'+ccStrip();
+  return '<div class="top"><div><h1 class="h-d">'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><span class="sp"></span>'+(extra||'')+'<input type="date" value="'+esc(DATE)+'" onchange="setDate(this.value)" style="font-weight:700;padding:7px 10px">'+(DATE!==workDay()?'<button class="btn sm sec" onclick="setDate(\''+workDay()+'\')">Back to today</button>':liveChip()+'<span class="clock"><i></i>'+phtClock()+' PHT</span>')+'<div class="pres" id="pres"></div></div>'+ccStrip();
 }
-function setDate(d){ if(!d) return; DATE=d; STATE=null; renderView(); loadState(); }
+function setDate(d){ if(!d) return; DATE=d; DATE_AUTO=(d===workDay()); STATE=null; renderView(); loadState(); }
+/* the board follows the posting day by itself: at 8:00 AM it turns over to the new day (unless someone picked another date) */
+function dayTurn(){ if(DATE_AUTO && DATE!==workDay() && !(typeof PENDING!=='undefined' && PENDING>0)){ DATE=workDay(); STATE=null; renderView(); loadState(); try{ toast('8:00 AM — a new posting day started'); }catch(e){} return true; } return false; }
 function kpi(l,v,s,c){ return '<div class="card kpi"><div class="glow" style="background:'+(c||'var(--lime)')+'"></div><div class="k-l">'+l+'</div><div class="k-v" style="color:'+(c||'var(--ink)')+'">'+v+'</div>'+(s?'<div class="k-s">'+s+'</div>':'')+'</div>'; }
 function wave(pct, n){ n=n||40; var on=Math.round(n*Math.min(100,pct)/100), h=''; for(var i=0;i<n;i++){ var hh=10+Math.round(22*Math.abs(Math.sin(i*0.9)+Math.sin(i*0.37)*0.5)/1.5); h+='<i class="'+(i<on?'on':'')+'" style="height:'+hh+'px"></i>'; } return '<div class="wave">'+h+'</div>'; }
 function fmtN(n){ n=Number(n||0); var neg=n<0; n=Math.abs(n); var s=n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':(n>=1e5?Math.round(n/1e3)+'K':(n>=1e4?(n/1e3).toFixed(1).replace(/\.0$/,'')+'K':n.toLocaleString())); return (neg?'-':'')+s; }
@@ -927,7 +934,7 @@ function vaTally(){
   return Object.keys(t).map(function(k){ return t[k]; }).sort(function(a,b){ return (b.done+b.src)-(a.done+a.src) || (b.posts-a.posts) || a.name.localeCompare(b.name); });
 }
 function liveBoard(){
-  var prog=postProgress(null), sp=srcProgress(null), who=vaTally(), today=(DATE===phtToday());
+  var prog=postProgress(null), sp=srcProgress(null), who=vaTally(), today=(DATE===workDay());
   var pc=prog.pct>=100?'var(--lime)':(prog.pct>=60?'var(--amb)':'var(--mag2)'), scc=sp.pct>=100?'var(--lime)':(sp.pct>=60?'var(--amb)':'var(--mag2)');
   var h='<div class="sec-h"><b>'+(today?'Today, live':'That day')+'</b><span>read straight from the boxes the team presses on Delivery and Sourcing'+(today?' · refreshes by itself':'')+'</span><hr></div><div class="ig">';
   h+='<div class="card pad s8">';
@@ -1015,7 +1022,7 @@ function poItems(){
 function poSched(ms){ if(PO.t) clearTimeout(PO.t); PO.t=setTimeout(function(){ PO.t=null; poPush(); }, ms||20000); }
 function poFirst(){ if(PO.first||!USER||!STATE) return; PO.first=1; try{ var k='altr_po_first', v=parseInt(sessionStorage.getItem(k)||'0',10); if(Date.now()-v<10*60*1000) return; sessionStorage.setItem(k, String(Date.now())); }catch(e){} poSched(15000+Math.round(Math.random()*30000)); }
 async function poPush(){
-  if(!STATE || !USER || DATE!==phtToday() || String(STATE.date||DATE)!==DATE) return;
+  if(!STATE || !USER || DATE!==workDay() || String(STATE.date||DATE)!==DATE) return;
   if(PENDING>0 || cellsBusy()){ poSched(8000); return; }                              // let the box saves land first
   var items; try{ items=poItems(); }catch(e){ return; } if(!items.length) return;
   var sig=DATE+'|'+JSON.stringify(items); if(sig===PO.sig) return;                   // nothing new since my last send
@@ -1249,7 +1256,7 @@ function promoDays(a){   // one row per day: Instagram's last count that day, th
   var s=audioStats(a), days={}, order=[];
   s.all.forEach(function(p){ var d=p.d.slice(0,10); if(!days[d]){ days[d]={ first:p.c, last:p.c, n:0 }; order.push(d); } days[d].last=p.c; days[d].n++; });
   var led={}; (STATE.promo_posts||[]).forEach(function(r){ if(String(r.audio_id)===String(a.id)) led[String(r.date).slice(0,10)]=parseInt(r.posts,10)||0; });
-  if((s.covT||s.posts) && (led[DATE]===undefined || DATE===phtToday())) led[DATE]=s.posts;   // the day on screen, counted live
+  if((s.covT||s.posts) && (led[DATE]===undefined || DATE===workDay())) led[DATE]=s.posts;   // the day on screen, counted live
   Object.keys(led).forEach(function(d){ if(!days[d]){ days[d]={ first:null, last:null, n:0 }; order.push(d); } });
   order.sort();
   var prev=null;
@@ -1510,7 +1517,7 @@ function vDelivery(){
     h+='<div class="comp'+(dead?' dead':'')+'"><div class="comp-h"><b>'+esc(/^\d+$/.test(c)?'Computer '+c:c)+'</b><span class="chip" style="background:'+(dead?'rgba(255,77,109,.16)':'var(--s3)')+';color:'+(dead?'#ff8fa3':'var(--ink2)')+'">'+up+'/'+L.length+' in play</span>'+(is2?'<span class="chip" style="background:rgba(251,191,36,.14);color:#fde68a">'+is2+' issue'+(is2===1?'':'s')+'</span>':'')+'<div class="pb"><i style="width:'+(L.length?Math.round(up/L.length*100):0)+'%'+(dead?';background:var(--red)':'')+'"></i></div></div><div class="ph-list">'+L.filter(function(p){ return !isDown(p.phone); }).map(function(p){ return phoneRow(p, posterBy[String(p.phone)]); }).join('')+phoneOffLine(L)+'</div></div>';
   });
   h+='</div>';
-  h+='<div class="sec-h"><b>'+(lead?'Posting today':'My posting today')+'</b><span>press the box when an account\'s 4 posts are out · it uses the lowest ready content number</span><hr></div>';
+  h+='<div class="sec-h"><b>'+(lead?'Posting today':'My posting today')+'</b><span>press the box when an account\'s 4 posts are out · it uses the lowest ready content number · the day turns over at 8:00 AM</span><hr></div>';
   h+='<div class="ig"><div class="card pad s8"><div class="row" style="gap:18px;align-items:center"><div><div class="big">'+prog.pct+'<small>%</small></div><div class="muted" style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">completion</div></div><div style="flex:1;min-width:200px">'+wave(prog.pct)+'<div class="legend" style="margin-top:8px"><span><b>'+prog.total+'</b>accounts</span><span><b class="lime">'+prog.posted+'</b>done</span><span><b class="mag">'+prog.left+'</b>left</span><span title="Post 1–4 entries on these accounts today (n/a counts). A blank slot is not a post."><b style="color:var(--cy)">'+prog.posts+'</b>posts of '+prog.postsTarget+'</span>'+(prog.nolog?'<span title="The box is green, but Post 1–4 is blank"><b style="color:var(--amb)">'+prog.nolog+'</b>done, no post logged</span>':'')+''+(prog.held?'<span><b style="color:var(--ink3)">'+prog.held+'</b>on hold'+(prog.heldPhones.length?' (P'+prog.heldPhones.join(', P')+')':'')+'</span>':'')+'</div></div></div>'+
     (nu?'<div class="nextup"><div class="arrow">'+IC.play+'</div><div style="flex:1;min-width:0"><b>Next up: @'+esc(nu.a.handle)+'</b><small>Phone '+esc(nu.a.phone)+' · U'+esc(nu.a.user)+' · A'+esc(nu.a.acct)+(nu.after?' · after @'+esc(nu.after.handle):' · start of your list')+'</small></div><button class="btn sm pri" onclick="jumpTo(\''+jsq(nk)+'\')">Jump</button></div>'
       :(prog.total?'<div class="nextup"><div class="arrow">'+IC.check+'</div><div><b>Everything in play is posted.</b><small>'+(prog.held?prog.held+' account'+(prog.held===1?' is':'s are')+' parked on held or disconnected phones.':'Nice work.')+'</small></div></div>':''))+'</div>';
@@ -3050,7 +3057,7 @@ async function start(){
   renderView();
   loadState(!!STATE); pingPresence();
   if(VIEW==='history') loadHistory();
-  if(isLead()){ try{ var _dk='altr2_dc_'+phtToday(), _qa=function(){ setTimeout(function(){ scAutoFill().catch(function(){}); }, 4000); }; if(!localStorage.getItem(_dk)){ localStorage.setItem(_dk,'1'); apiGet({ action:'altr_day_close', by_id:myId(), catchup:'1' },0).then(function(d){ if(d&&d.closed&&d.closed.length) toast('Scorecard ledger: closed '+d.closed.length+' day'+(d.closed.length===1?'':'s')+'.'); _qa(); }).catch(function(){ try{ localStorage.removeItem(_dk); }catch(_r){} _qa(); }); } else _qa(); }catch(_dc){} }   // Phase 2: freeze yesterday's numbers, then fill the daily QA (Oct 13)
+  if(isLead()){ try{ var _dk='altr2_dc8_'+workDay(), _qa=function(){ setTimeout(function(){ scAutoFill().catch(function(){}); }, 4000); }; if(!localStorage.getItem(_dk)){ localStorage.setItem(_dk,'1'); apiGet({ action:'altr_day_close', by_id:myId(), catchup:'1' },0).then(function(d){ if(d&&d.closed&&d.closed.length) toast('Scorecard ledger: closed '+d.closed.length+' day'+(d.closed.length===1?'':'s')+'.'); _qa(); }).catch(function(){ try{ localStorage.removeItem(_dk); }catch(_r){} _qa(); }); } else _qa(); }catch(_dc){} }   // Phase 2: freeze yesterday's numbers, then fill the daily QA (Oct 13)
 }
 /* ── 📱 PHONE WORK MODE BRIDGE (Oct 15) ── When this page runs inside the portal's Work mode on a phone (the portal timer on
    top, this tool underneath — portal opens it with ?pw=1): it signs in with the VA's portal sign-in (asked of the portal,
