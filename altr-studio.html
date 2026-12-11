@@ -870,8 +870,11 @@ function audioStats(a){
   var cur=hist.length?hist[hist.length-1].c:(parseInt(a.reach,10)||0), today=DATE;
   var ft=-1; for(var i=0;i<hist.length;i++){ if(hist[i].d.slice(0,10)===today){ ft=i; break; } }
   var base=(ft>0)?hist[ft-1].c:(ft===0?hist[0].c:(hist.length?hist[hist.length-1].c:cur));
-  var map=postingMap(), cov=0, covT=0, full=String(a.kind||'full').toLowerCase()!=='partial';   // Dec 11: Full = every post, so a Full promotion counts every account in play; Partial counts the accounts given that audio
-  (STATE.accounts||[]).forEach(function(x){ if((!full && String(x.audio||'')!==id) || !isActiveAcct(x) || isDown(x.phone)) return; covT++; var r=map[keyOf(x)]; if(r&&cellAt(r.cells,0)==='2') cov++; });
+  /* A promotion's "posted today" counts ONLY the accounts whose audio (the ♪ dropdown on the Delivery row) is set to it — Full or
+     Partial alike. (For a few hours on Dec 11 a Full promotion counted every account in play; that was wrong — Jeth: "we don't post
+     with this audio today".) */
+  var map=postingMap(), cov=0, covT=0;
+  (STATE.accounts||[]).forEach(function(x){ if(String(x.audio||'')!==id || !isActiveAcct(x) || isDown(x.phone)) return; covT++; var r=map[keyOf(x)]; if(r&&cellAt(r.cells,0)==='2') cov++; });
   return { cur:cur, gain:cur-base, hist:hist.slice(-20), rank:(a.rank!==undefined&&a.rank!=='')?parseInt(a.rank,10):null, done:String(a.status||'').toLowerCase()==='done', kind:String(a.kind||'full').toLowerCase(), cov:cov, covT:covT };
 }
 function spark(hist){
@@ -1027,7 +1030,7 @@ function vPromos(){
 function promoCard(a,s,cls){
   var lead=isLead();
   return '<div class="card promo '+(cls||'s6')+' '+(s.kind==='partial'?'partial':'')+(s.done?' done':' live')+'"><div class="disc"></div><div class="t">'+(s.done?'':'<div class="livebar"><span class="livepill"><i></i>Live</span><span class="eqz"><i></i><i></i><i></i><i></i><i></i></span><span>promoting now</span></div>')+'<b title="'+esc(a.title)+'">'+esc(a.title||('Audio '+a.id))+'</b><small><span class="chip" style="padding:1px 8px">'+(s.kind==='partial'?'Partial':'Full')+'</span>'+(s.done?'<span class="chip" style="background:rgba(198,255,77,.14);color:var(--lime)">✓ achieved</span>':'')+(a.link?'<a href="'+esc(a.link)+'" target="_blank" rel="noopener">open ↗</a>':'')+
-    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' accounts posted today</span>':'')+'</small>'+
+    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' accounts posted today</span>':(s.done?'':'<span class="cov">0 posted today · no account is set to this audio</span>'))+'</small>'+
     '<div class="row" style="margin-top:8px;gap:8px"><span class="rank'+(s.rank?'':' none')+'" onclick="'+(lead?'editRank(\''+jsq(a.id)+'\')':'')+'" title="US trending position">'+(s.rank?'#'+s.rank+' US':'not charting')+'</span>'+(lead?'<button class="ghost" onclick="promoMenu(\''+jsq(a.id)+'\',this)">'+IC.dots+'</button>':'')+'</div></div>'+
     spark(s.hist)+'<div class="n"><div class="v" onclick="'+(lead?'editCount(\''+jsq(a.id)+'\')':'')+'" title="reels using this audio">'+fmtN(s.cur)+'</div><div class="g '+(s.gain>0?'up':(s.gain<0?'dn':'flat'))+'">'+(s.gain>0?'+':'')+fmtN(s.gain)+' today</div></div></div>';
 }
