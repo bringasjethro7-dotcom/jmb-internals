@@ -422,6 +422,26 @@ main{color:var(--pg-ink)}
 #intro .iline i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c6ff4d,#22d3ee)}
 #intro .iskip{position:absolute;right:18px;bottom:18px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#c9c4e6;border-radius:100px;padding:7px 14px;font:700 12px Inter,sans-serif;cursor:pointer}
 @media(prefers-reduced-motion:reduce){ #intro .idisc,#intro .glow,#intro .idisc i{animation:none} }
+/* Dec 11 — live board, step strips, folded stock, guide */
+.livechip{cursor:pointer} .livechip i{animation:lvp 1.6s ease-in-out infinite} .livechip.stale i{background:var(--amb);box-shadow:0 0 10px var(--amb);animation:none}
+@keyframes lvp{0%,100%{opacity:1}50%{opacity:.3}}
+.lv-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap} .lv-row+.lv-row{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.lv-big{font-family:'Space Grotesk',sans-serif;font-size:38px;font-weight:700;line-height:1;min-width:128px} .lv-big small{font-size:17px;color:var(--ink3);font-weight:700}
+.lv-main{flex:1;min-width:220px} .lv-t{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap} .lv-t b{font-family:'Space Grotesk',sans-serif;font-size:14px;color:var(--ink)} .lv-t span{font-size:12px;font-weight:800;color:var(--ink2)}
+.lv-bar{height:9px;border-radius:100px;background:var(--s4);overflow:hidden;margin:8px 0 7px} .lv-bar i{display:block;height:100%;border-radius:100px;transition:width .5s}
+.lv-s{font-size:11.5px;font-weight:600;color:var(--ink3);line-height:1.5}
+.lv-phs{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.lv-ph{font:800 11px ui-monospace,Menlo,monospace;border-radius:8px;padding:4px 8px;border:1px solid var(--line2);background:var(--s2);color:var(--ink2)} .lv-ph b{color:var(--ink)}
+.lv-ph.done{border-color:rgba(198,255,77,.5);background:rgba(198,255,77,.1);color:var(--lime)} .lv-ph.done b{color:var(--lime)} .lv-ph.part{border-color:rgba(251,191,36,.5)} .lv-ph.off{opacity:.4}
+.lv-who{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)} .lv-who .nm{flex:1;min-width:0} .lv-who .nm b{display:block;font-size:12.5px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .lv-who .nm small{display:block;font-size:11px;color:var(--ink3);font-weight:600;margin-top:1px} .lv-who .tm{font-size:11px;font-weight:800;color:var(--ink3);white-space:nowrap}
+.steps3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border-radius:13px;background:var(--s1);border:1px solid var(--line2);color:var(--ink2);font-size:12px;font-weight:700}
+.steps3>span{display:inline-flex;align-items:center;gap:7px;padding:4px 11px 4px 4px;border-radius:100px;background:var(--s2)} .steps3>span>b:first-child{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--lime);color:#0b0a14;font-size:11px;flex:none}
+.steps3 a{margin-left:auto;color:var(--lime);font-weight:800;cursor:pointer;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.stock{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:8px;border:1px dashed var(--line2);color:var(--ink3);font:800 11px ui-monospace,Menlo,monospace;cursor:pointer;white-space:nowrap} .stock:hover{color:var(--ink);border-color:var(--line3)}
+.gd{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;align-items:start} .gd .card{padding:16px 18px} .gd h4{font-family:'Space Grotesk',sans-serif;font-size:15px;margin-bottom:8px;color:var(--ink)}
+.gd ol{margin:0;padding-left:20px} .gd li{font-size:12.5px;line-height:1.55;color:var(--ink2);margin:6px 0} .gd li b,.gd p b{color:var(--ink)} .gd p{font-size:12.5px;line-height:1.55;color:var(--ink2);margin:7px 0}
+.gd .sw{display:inline-block;width:18px;height:16px;border-radius:5px;vertical-align:-3px;margin-right:7px;border:1px solid}
+.gd table{width:100%;border-collapse:collapse} .gd td{font-size:12.5px;line-height:1.5;color:var(--ink2);padding:7px 0;border-top:1px solid var(--line);vertical-align:top} .gd tr:first-child td{border-top:0} .gd td:first-child{color:var(--ink);font-weight:800;width:42%;padding-right:12px}
 </style>
 </head>
 <body>
@@ -667,13 +687,15 @@ function signOut(){ try{ sessionStorage.removeItem('altr2_user'); }catch(e){} lo
 document.addEventListener('keydown', function(e){ if(e.key==='Enter' && $('signin').style.display!=='none' && (e.target.id==='si-id'||e.target.id==='si-pin')) signIn(); });
 
 /* ── state ── */
-var STATE=null, VIEW='promos', DATE=phtToday(), ALL_ROLE_READY=false, OPEN={ src:{}, post:{} }, DIRTY={};
+var STATE=null, VIEW='promos', DATE=phtToday(), ALL_ROLE_READY=false, OPEN={ src:{}, post:{}, sbox:{} }, DIRTY={};
 function markDirty(k){ DIRTY[k]=Date.now(); }
 async function loadCfg(){
   try{ var d=await apiGet({ action:'altr_cfg', by_id:myId() }, 0); if(d&&d.ok){ CFG=d; BE_VER=d.version||''; ROLE=d.role||roleOf(myId()); return; } }catch(e){}
   ROLE=roleOf(myId());   // old backend: decide locally from the defaults
 }
 async function loadState(quiet){
+  if(_stLoading && quiet) return;
+  _stLoading=true; STATE_TRY=Date.now();
   try{
     var d=await apiGet({ action:'state', date:DATE }, 0);
     if(!d||d.error) throw new Error((d&&d.error)||'load');
@@ -684,17 +706,28 @@ async function loadState(quiet){
       var keep=function(list, old, kf){ var m={}; (old||[]).forEach(function(r){ m[kf(r)]=r; }); return list.map(function(r){ var k=kf(r); return (DIRTY[k] && Date.now()-DIRTY[k]<11000 && m[k])?m[k]:r; }); };
       d.sourcelog=keep(d.sourcelog, STATE.sourcelog, keyOf); d.posting=keep(d.posting, STATE.posting, keyOf);
     }
-    STATE=d; BE_VER=d.version||BE_VER;
+    var same=false; if(quiet && STATE){ var _a=stSig(d); same=!!_a && _a===stSig(STATE); }
+    STATE=d; BE_VER=d.version||BE_VER; STATE_AT=Date.now();
     try{ sessionStorage.setItem('altr2_state', JSON.stringify({ t:Date.now(), d:d })); }catch(e){}
-    renderView(); paintTop();
+    if(same) liveStamp(); else { renderView(); paintTop(); }
   }catch(e){ if(!STATE) $('view').innerHTML='<div class="card empty">Server is busy — retrying… <a href="#" onclick="loadState();return false;" style="color:var(--ot)">Retry now</a></div>'; else toast('Refresh failed — showing the last board. Retrying…'); setTimeout(function(){ loadState(true); }, 20000); }
+  finally{ _stLoading=false; }
 }
 function livePoll(){
   if(!STATE || document.hidden || PENDING>0 || Date.now()-LAST_ACT<4000 || cellsBusy()) return;
   var ae=document.activeElement; if(ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT') && ae.type!=='checkbox') return;
   loadState(true);
 }
-setInterval(livePoll, 45000);
+/* Dec 11 (Jeth: "it's not a real time update … I want to see it live"): the board used to refresh every 45 s. The working
+   screens now refresh every 15 s for a lead and 25 s for a VA, one load at a time, and every screen shows when it was last
+   updated. A refresh that brings nothing new leaves the screen alone (no flicker). */
+var STATE_AT=0, STATE_TRY=0, _stLoading=false;
+function pollEvery(){ if(DATE!==phtToday()) return 90000; return (VIEW==='promos'||VIEW==='delivery'||VIEW==='sourcing'||VIEW==='reel')?(isLead()?15000:25000):60000; }
+function stSig(d){ try{ return JSON.stringify([d.date,d.posting,d.acctnotes,d.sourcelog,d.phones,d.accounts,d.audios,d.audio_history,d.reposts,d.repost_history,d.repost_schedule,d.posters,d.sourcers]); }catch(e){ return ''; } }
+function liveAge(){ if(!STATE_AT) return '…'; var x=Math.max(0,Math.round((Date.now()-STATE_AT)/1000)); return x<4?'just now':(x<90?x+' s ago':Math.floor(x/60)+' min ago'); }
+function liveStamp(){ var els=document.querySelectorAll('.live-age'); for(var i=0;i<els.length;i++){ els[i].textContent=liveAge(); var q=els[i].parentNode; if(q&&q.classList) q.classList.toggle('stale', !!STATE_AT && Date.now()-STATE_AT>120000); } }
+function liveChip(){ return '<span class="clock livechip" title="This screen refreshes by itself. Click to refresh now." onclick="loadState(true)"><i></i>Live · updated <span class="live-age">'+liveAge()+'</span></span>'; }
+setInterval(function(){ try{ liveStamp(); }catch(e){} if(STATE && !_stLoading && Date.now()-Math.max(STATE_AT,STATE_TRY)>=pollEvery()) livePoll(); }, 1000);
 setInterval(function(){ linkLoad(false).then(function(){ try{ var st=linkState(LINK.me); if(wtGet() && (st.k==='off'||st.k==='other')){ var _hw=wtGet(); wtStop('Work timer stopped — '+st.why); if(st.k==='off') wtHold(_hw); } }catch(_w){} if(VIEW==='delivery'||VIEW==='sourcing') renderView(); }); }, 60000); setTimeout(function(){ linkLoad(true).then(renderView); }, 2500);
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) livePoll(); });
 
@@ -767,15 +800,17 @@ function nextUp(prog){
   return null;
 }
 function srcProgress(phoneSet){
-  var map=sourceMap(), red=0, orange=0, green=0, today=0, accts=0;
+  var map=sourceMap(), red=0, orange=0, green=0, today=0, accts=0, offRed=0;
   (STATE.accounts||[]).forEach(function(a){
     if(phoneSet && !phoneSet[String(a.phone)]) return;
     if(!isActiveAcct(a)) return;   // a logged-out / suspended account is not in anyone's sourcing target
-    var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r); if(!n) return; accts++;
+    var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r); if(!n) return;
+    if(isDown(a.phone)){ offRed+=countAt(r.cells,n,1); today+=countTodaySrc(r); return; }   // Dec 11: a phone that is off is out of today's target — the same phones the board below hides (work already done on it today still counts)
+    accts++;
     red+=countAt(r.cells,n,1); orange+=countAt(r.cells,n,2); green+=countAt(r.cells,n,3); today+=countTodaySrc(r);
   });
   var target=red+today, pct=target?Math.round(today/target*100):0;
-  return { red:red, orange:orange, green:green, today:today, target:target, pct:pct, accounts:accts };
+  return { red:red, orange:orange, green:green, today:today, target:target, pct:pct, accounts:accts, offRed:offRed };
 }
 
 /* ── console shell ── */
@@ -789,9 +824,10 @@ var NAV_IC={
  qa:SI('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',17),
  score:SI('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',17),
  reel:SI('<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/><line x1="2" y1="9" x2="22" y2="9"/>',17),
+ guide:SI('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',17),
  insights:SI('<polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/><line x1="3" y1="21" x2="21" y2="21"/>',17)
 };
-function tabsFor(){ var t=[['promos','Promotions'],['reel','Daily reel'],['delivery','Delivery'],['sourcing','Sourcing'],['fleet','Fleet'],['history','History']]; if(isLead()){ t.push(['insights','Insights']); t.push(['score','Scorecard']); t.push(['settings','Settings']); } return t; }
+function tabsFor(){ var t=[['promos','Promotions'],['reel','Daily reel'],['delivery','Delivery'],['sourcing','Sourcing'],['fleet','Fleet'],['history','History'],['guide','How it works']]; if(isLead()){ t.push(['insights','Insights']); t.push(['score','Scorecard']); t.push(['settings','Settings']); } return t; }
 function paintTabs(){
   var h=$('nav'); if(!h) return;
   var alarm=alarmDue()?'<span class="bd">!</span>':'';
@@ -811,14 +847,14 @@ function renderView(){
   try{
     if(!tabsFor().some(function(t){ return t[0]===VIEW; })) VIEW='promos';   // never a blank page: anything unknown opens Promotions
     if(VIEW==='promos') html=vPromos(); else if(VIEW==='delivery') html=vDelivery(); else if(VIEW==='sourcing') html=vSourcing();
-    else if(VIEW==='fleet') html=vAccounts(); else if(VIEW==='history') html=vHistory(); else if(VIEW==='settings') html=vSettings(); else if(VIEW==='score') html=vScore(); else if(VIEW==='reel') html=vReel(); else if(VIEW==='insights') html=vInsights();
+    else if(VIEW==='fleet') html=vAccounts(); else if(VIEW==='history') html=vHistory(); else if(VIEW==='settings') html=vSettings(); else if(VIEW==='score') html=vScore(); else if(VIEW==='reel') html=vReel(); else if(VIEW==='insights') html=vInsights(); else if(VIEW==='guide') html=vGuide();
   }catch(e){ html='<div class="card empty">Something went wrong drawing this view: '+esc(e&&e.message)+'</div>'; console.error(e); }
   var keep=document.activeElement&&document.activeElement.id, pos=keep&&document.activeElement.selectionStart;
   v.innerHTML=html; _lastView=VIEW;
   if(keep&&$(keep)){ var el=$(keep); try{ el.focus(); if(pos!=null) el.setSelectionRange(pos,pos); }catch(_){} }
 }
 function topBar(title, sub, extra){
-  return '<div class="top"><div><h1 class="h-d">'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><span class="sp"></span>'+(extra||'')+'<input type="date" value="'+esc(DATE)+'" onchange="setDate(this.value)" style="font-weight:700;padding:7px 10px">'+(DATE!==phtToday()?'<button class="btn sm sec" onclick="setDate(\''+phtToday()+'\')">Back to today</button>':'<span class="clock"><i></i>'+phtClock()+' PHT</span>')+'<div class="pres" id="pres"></div></div>';
+  return '<div class="top"><div><h1 class="h-d">'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><span class="sp"></span>'+(extra||'')+'<input type="date" value="'+esc(DATE)+'" onchange="setDate(this.value)" style="font-weight:700;padding:7px 10px">'+(DATE!==phtToday()?'<button class="btn sm sec" onclick="setDate(\''+phtToday()+'\')">Back to today</button>':liveChip()+'<span class="clock"><i></i>'+phtClock()+' PHT</span>')+'<div class="pres" id="pres"></div></div>';
 }
 function setDate(d){ if(!d) return; DATE=d; STATE=null; renderView(); loadState(); }
 function kpi(l,v,s,c){ return '<div class="card kpi"><div class="glow" style="background:'+(c||'var(--lime)')+'"></div><div class="k-l">'+l+'</div><div class="k-v" style="color:'+(c||'var(--ink)')+'">'+v+'</div>'+(s?'<div class="k-s">'+s+'</div>':'')+'</div>'; }
@@ -831,8 +867,8 @@ function audioStats(a){
   var cur=hist.length?hist[hist.length-1].c:(parseInt(a.reach,10)||0), today=DATE;
   var ft=-1; for(var i=0;i<hist.length;i++){ if(hist[i].d.slice(0,10)===today){ ft=i; break; } }
   var base=(ft>0)?hist[ft-1].c:(ft===0?hist[0].c:(hist.length?hist[hist.length-1].c:cur));
-  var map=postingMap(), cov=0, covT=0;
-  (STATE.accounts||[]).forEach(function(x){ if(String(x.audio||'')!==id || !isActiveAcct(x) || isDown(x.phone)) return; covT++; var r=map[keyOf(x)]; if(r&&cellAt(r.cells,0)==='2') cov++; });
+  var map=postingMap(), cov=0, covT=0, full=String(a.kind||'full').toLowerCase()!=='partial';   // Dec 11: Full = every post, so a Full promotion counts every account in play; Partial counts the accounts given that audio
+  (STATE.accounts||[]).forEach(function(x){ if((!full && String(x.audio||'')!==id) || !isActiveAcct(x) || isDown(x.phone)) return; covT++; var r=map[keyOf(x)]; if(r&&cellAt(r.cells,0)==='2') cov++; });
   return { cur:cur, gain:cur-base, hist:hist.slice(-20), rank:(a.rank!==undefined&&a.rank!=='')?parseInt(a.rank,10):null, done:String(a.status||'').toLowerCase()==='done', kind:String(a.kind||'full').toLowerCase(), cov:cov, covT:covT };
 }
 function spark(hist){
@@ -840,6 +876,80 @@ function spark(hist){
   var vals=hist.map(function(h){ return h.c; }), mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals), rng=(mx-mn)||1;
   var pts=vals.map(function(v,i){ return (i/(vals.length-1)*116+2).toFixed(1)+','+(32-(v-mn)/rng*26).toFixed(1); });
   return '<svg class="spark" viewBox="0 0 120 36"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c6ff4d" stop-opacity=".35"/><stop offset="1" stop-color="#c6ff4d" stop-opacity="0"/></linearGradient></defs><polygon class="area" points="2,34 '+pts.join(' ')+' 118,34"/><polyline points="'+pts.join(' ')+'"/></svg>';
+}
+/* ══ Dec 11 — LIVE BOARD, STEP STRIPS, GUIDE (Jeth: "the dashboard on the promotions is not a real time update … it's not counting
+   the total posted, which is marked under the delivery … I want to see it live"; "our VAs are newbies … they need to understand it") ══
+   Everything here READS the same boxes the team presses on Delivery and Sourcing — there is no second set of numbers to keep in step. */
+function tsNum(v){ v=String(v||''); var m=v.match(/^(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+)\s*(AM|PM)/i); if(m){ var hh=(parseInt(m[4],10)%12)+(/pm/i.test(m[6])?12:0); return Date.UTC(2000+(parseInt(m[3],10)%100), parseInt(m[1],10)-1, parseInt(m[2],10), hh-8, parseInt(m[5],10)); } var t=Date.parse(v); return isNaN(t)?0:t; }
+function tsClock(t){ if(!t) return ''; var o=phtParts(new Date(t)), hh=parseInt(o.hour,10), ap=hh>=12?'PM':'AM'; hh=hh%12||12; return hh+':'+o.minute+' '+ap; }
+function vaTally(){
+  var t={}, get=function(nm){ nm=String(nm||'').trim(); if(!nm || /^sheet import$/i.test(nm)) return null; var k=nm.toLowerCase(); return t[k]||(t[k]={ name:nm, done:0, posts:0, src:0, last:0 }); };
+  var inPlay={}; (STATE.accounts||[]).forEach(function(a){ if(isActiveAcct(a) && !isDown(a.phone)) inPlay[keyOf(a)]=1; });
+  (STATE.posting||[]).forEach(function(r){ if(!inPlay[keyOf(r)] || cellAt(r.cells,0)!=='2') return; var o=get(r.updated_by||r.va_code); if(!o) return; o.done++; o.last=Math.max(o.last, tsNum(r.updated_at)); });
+  (STATE.acctnotes||[]).forEach(function(r){ if(!inPlay[keyOf(r)]) return; var c=0; ['note','note2','note3','note4'].forEach(function(f){ if(postReal(r[f])) c++; }); if(!c) return; var o=get(r.by); if(!o) return; o.posts+=c; o.last=Math.max(o.last, tsNum(r.updated_at)); });
+  (STATE.sourcelog||[]).forEach(function(r){ var c=countTodaySrc(r); if(!c) return; var o=get(r.va_code||r.updated_by); if(!o) return; o.src+=c; o.last=Math.max(o.last, tsNum(r.updated_at)); });
+  return Object.keys(t).map(function(k){ return t[k]; }).sort(function(a,b){ return (b.done+b.src)-(a.done+a.src) || (b.posts-a.posts) || a.name.localeCompare(b.name); });
+}
+function liveBoard(){
+  var prog=postProgress(null), sp=srcProgress(null), who=vaTally(), today=(DATE===phtToday());
+  var pc=prog.pct>=100?'var(--lime)':(prog.pct>=60?'var(--amb)':'var(--mag2)'), scc=sp.pct>=100?'var(--lime)':(sp.pct>=60?'var(--amb)':'var(--mag2)');
+  var h='<div class="sec-h"><b>'+(today?'Today, live':'That day')+'</b><span>read straight from the boxes the team presses on Delivery and Sourcing'+(today?' · refreshes by itself':'')+'</span><hr></div><div class="ig">';
+  h+='<div class="card pad s8">';
+  h+='<div class="lv-row"><div class="lv-big" style="color:'+pc+'">'+prog.posted+'<small> / '+prog.total+'</small></div><div class="lv-main"><div class="lv-t"><b>Accounts posted</b><span>'+prog.pct+'% · '+prog.left+' left</span></div><div class="lv-bar"><i style="width:'+Math.min(100,prog.pct)+'%;background:'+pc+'"></i></div><div class="lv-s"><b style="color:var(--ink)">'+prog.posts+'</b> posts logged of '+prog.postsTarget+' (4 per account)'+(prog.nolog?' · '+prog.nolog+' marked done with a blank post':'')+(prog.held?' · '+prog.held+' account'+(prog.held===1?'':'s')+' on phones that are off, not counted':'')+'</div></div><button class="btn sm sec" onclick="go(\'delivery\')">Open Delivery</button></div>';
+  h+='<div class="lv-row"><div class="lv-big" style="color:'+scc+'">'+sp.today+'<small> / '+sp.target+'</small></div><div class="lv-main"><div class="lv-t"><b>Content sourced</b><span>'+(sp.target?sp.pct+'% · '+sp.red+' still red':'no target set today')+'</span></div><div class="lv-bar"><i style="width:'+Math.min(100,sp.pct)+'%;background:'+scc+'"></i></div><div class="lv-s"><b style="color:var(--ink)">'+sp.orange+'</b> ready to post (orange)'+(sp.offRed?' · '+sp.offRed+' red box'+(sp.offRed===1?'':'es')+' on phones that are off, not counted':'')+'</div></div><button class="btn sm sec" onclick="go(\'sourcing\')">Open Sourcing</button></div>';
+  // one chip per phone: done / accounts
+  var map=postingMap(), per={}; (STATE.accounts||[]).forEach(function(a){ if(!isActiveAcct(a)) return; var o=per[a.phone]=per[a.phone]||{ t:0, d:0 }; o.t++; var r=map[keyOf(a)]; if(r&&cellAt(r.cells,0)==='2') o.d++; });
+  var phs=Object.keys(per).sort(function(a,b){ return (isDown(a)?1:0)-(isDown(b)?1:0) || fnum(a)-fnum(b); });
+  if(phs.length) h+='<div class="lv-phs">'+phs.map(function(ph){ var o=per[ph], off=isDown(ph); return '<span class="lv-ph '+(off?'off':(o.d>=o.t?'done':(o.d?'part':'')))+'" title="Phone '+esc(ph)+(off?' — '+esc(downReason(ph))+', out of today\'s target':' — '+o.d+' of '+o.t+' accounts posted')+'">P'+esc(ph)+' '+(off?'off':'<b>'+o.d+'/'+o.t+'</b>')+'</span>'; }).join('')+'</div>';
+  h+='</div>';
+  // who did what — from the names saved with each box
+  var eid={}; (STATE.posters||[]).concat(STATE.sourcers||[]).forEach(function(x){ if(x&&x.name&&x.eid) eid[String(x.name).trim().toLowerCase()]=x.eid; });
+  h+='<div class="card pad s4"><div class="ch-h"><b>Who is working</b><span>'+(today?'today so far':fmtD(DATE))+'</span></div>';
+  if(!who.length) h+='<div class="muted" style="font-size:12.5px;padding:10px 0">Nobody has marked any work yet'+(today?' today':'')+'.</div>';
+  who.forEach(function(w){ var bits=[]; if(w.done||w.posts) bits.push(w.done+' account'+(w.done===1?'':'s')+' posted · '+w.posts+' posts'); if(w.src) bits.push(w.src+' sourced');
+    h+='<div class="lv-who">'+face(eid[w.name.toLowerCase()]||'', w.name, '', 'av2', 'width:30px;height:30px;font-size:10px')+'<div class="nm"><b>'+esc(natName(w.name))+'</b><small>'+esc(bits.join(' · '))+'</small></div><span class="tm" title="Last box saved">'+esc(tsClock(w.last))+'</span></div>'; });
+  h+='</div></div>';
+  return h;
+}
+function stepStrip(kind){
+  var st=kind==='src'
+    ? ['Find the <b style="background:none;color:#ffb3c0;width:auto">red</b> boxes on the accounts','Source that content — <u>Caption</u> shows the text for the video','Click the red box. Orange means ready to post']
+    : ['Post the 4 posts on the account','Type Post 1, 2, 3 and 4 on its row (N/A if there is nothing to log)','Press the box at the end of the row. Green means done'];
+  return '<div class="steps3">'+st.map(function(x,i){ return '<span><b>'+(i+1)+'</b>'+x+'</span>'; }).join('')+'<a onclick="go(\'guide\')">How it works</a></div>';
+}
+/* one press for the day's sourcing target (Jeth: "mess up on assigning the total source per day") — the same "+ cycle" a lead
+   pressed phone by phone, run for every phone in play that has no red box left. Phones that are off are left alone. */
+async function addTargetsAll(){
+  if(!isLead()) return;
+  var map=sourceMap(), per={};
+  (STATE.accounts||[]).forEach(function(a){ if(!isActiveAcct(a) || isDown(a.phone)) return; var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r); if(!n) return; var o=per[a.phone]=per[a.phone]||{ acc:0, red:0 }; o.acc++; o.red+=countAt(r.cells,n,1); });
+  var byNum=function(a,b){ return fnum(a)-fnum(b); };
+  var todo=Object.keys(per).filter(function(ph){ return per[ph].red===0; }).sort(byNum), skip=Object.keys(per).filter(function(ph){ return per[ph].red>0; }).sort(byNum);
+  if(!todo.length){ toast(skip.length?'Every phone in play still has red boxes to source — nothing to add.':'No phones in play with accounts on the board.'); return; }
+  var accN=todo.reduce(function(x,ph){ return x+per[ph].acc; },0);
+  if(!(await confirmBox('Add today\'s sourcing target?', 'Adds one red box (the next content number) to every account on '+todo.length+' phone'+(todo.length===1?'':'s')+' in play — about '+accN+' accounts: P'+todo.join(', P')+'.'+(skip.length?' Left alone because they still have red boxes: P'+skip.join(', P')+'.':'')+' Phones that are off are not touched. Undo is per phone, on its row.', 'Add the red boxes'))) return;
+  var okN=0, added=0, fail=[];
+  for(var i=0;i<todo.length;i++){
+    toast('Adding today\'s targets… phone '+(i+1)+' of '+todo.length);
+    try{ var r=await apiPost({ action:'phone_cycle', phone:todo[i], remove:false }); if(r&&r.ok){ okN++; added+=(parseInt(r.count,10)||0); } else fail.push(todo[i]); }catch(e){ fail.push(todo[i]); }
+  }
+  toast(fail.length?('Added '+added+' red boxes · could not reach P'+fail.join(', P')+' — press the button again to finish'):('Added '+added+' red boxes on '+okN+' phone'+(okN===1?'':'s')));
+  loadState(true);
+}
+function vGuide(){
+  var lead=isLead(), sw=function(c,b){ return '<span class="sw" style="background:'+c+';border-color:'+b+'"></span>'; };
+  var h=topBar('How it <em>works</em>', 'a plain guide to the Studio — read it once, come back whenever you are not sure');
+  h+='<div class="gd">';
+  h+='<div class="card"><h4>The idea in one minute</h4><p>Every account in play posts <b>4 times a day</b>. Sourcers get the content ready, posters publish it. The Studio is where you mark what is done, so the dashboard and the client report are right.</p><p><b>If it is not marked here, it does not count</b> — even if the post is out on the phone.</p><p>Everyone can work on every phone. The name beside a green box shows who did that account, so two people do not do the same one.</p></div>';
+  h+='<div class="card"><h4>The boxes</h4><table><tr><td>'+sw('rgba(255,77,109,.2)','rgba(255,77,109,.55)')+'Red</td><td>Content to source today. This is the sourcer\'s target.</td></tr><tr><td>'+sw('rgba(255,159,28,.2)','rgba(255,159,28,.6)')+'Orange</td><td>Sourced and ready. The posters use these, lowest number first.</td></tr><tr><td>'+sw('rgba(198,255,77,.16)','rgba(198,255,77,.5)')+'Green</td><td>Posted. Nothing more to do.</td></tr><tr><td>The number in a box</td><td>The content number for that account.</td></tr><tr><td>“6 ready · #284–289”</td><td>Older orange boxes, folded so the red ones are easy to see. Click it to open them.</td></tr></table></div>';
+  h+='<div class="card"><h4>If you are posting — Delivery</h4><ol><li><b>Check your phones first.</b> Tap a phone and set its real status. A disconnected phone leaves today\'s target by itself.</li><li>Open the account on the phone and <b>post its 4 posts</b>.</li><li>On that account\'s row, <b>type Post 1, Post 2, Post 3 and Post 4</b> as you post (the team logs the IP of each post). Nothing to log for one of them? Type <b>N/A</b>. A blank slot is not counted as a post.</li><li><b>Press the box at the end of the row.</b> It turns green and shows the content number it used. That account is done for today.</li><li>Follow <b>Next up</b> at the top — it always points at the next account that is not done.</li><li>Pressed a box by mistake? Press it again to undo.</li></ol></div>';
+  h+='<div class="card"><h4>If you are sourcing — Sourcing</h4><ol><li>Look for the <b>red boxes</b>. Each one is one piece of content to source for that account today.</li><li>Press <b>Caption</b> on the row to see the text that goes on the video for that account, and <b>Copy</b> it.</li><li>When that content is sourced and ready, <b>click the red box</b>. It turns orange — ready for the posters.</li><li>Clicked the wrong one? Click the orange box again and it goes back to red.</li><li><b>To source today</b> at the top is how many red boxes are left. When it reaches 0 you are done.</li><li>No red boxes at all? A lead has not added today\'s targets yet — tell your lead.</li></ol></div>';
+  h+='<div class="card"><h4>When something stops you</h4><table><tr><td>“Fill in Post 1, 2… first”</td><td>One of the four Post boxes on that row is empty. Type it (or N/A), then press the box again.</td></tr><tr><td>“No queued content” / “nothing queued”</td><td>That account has no orange box. Tell the sourcer or your lead — it cannot be marked done without content.</td></tr><tr><td>“Start your portal timer”</td><td>Your portal timer must be running on an ALTR Media task. Start it in the portal; the Studio carries on by itself.</td></tr><tr><td>The row is grey and cannot be pressed</td><td>The phone is disconnected or on hold, or the account is not active. Fix the status on Delivery (phone) or Fleet (account).</td></tr><tr><td>“Only a lead can assign boxes”</td><td>You clicked an empty box. Only red boxes are yours to click.</td></tr><tr><td>“Save failed” / “Refresh failed”</td><td>The server was busy. Wait a few seconds and do it again — check that the box kept its colour.</td></tr></table></div>';
+  h+='<div class="card"><h4>Where the numbers come from</h4><table><tr><td>Accounts posted</td><td>The green boxes on Delivery, on phones that are in play.</td></tr><tr><td>Posts logged</td><td>Every Post 1–4 slot that has something typed in it. The target is 4 for each account in play.</td></tr><tr><td>Content sourced</td><td>Red boxes turned orange today, out of today\'s red boxes.</td></tr><tr><td>Ready to post</td><td>All the orange boxes — the stock the posters can use.</td></tr><tr><td>“Live · updated”</td><td>Top right of every screen. The board refreshes by itself every few seconds; click it to refresh now.</td></tr></table></div>';
+  h+='<div class="card"><h4>Phone status</h4><table><tr><td>Connected</td><td>Working. Its accounts are in today\'s target.</td></tr><tr><td>Has an issue</td><td>Still in the target, but something needs a look. Tell your lead what it is.</td></tr><tr><td>Disconnected</td><td>Cannot be used. Its accounts leave today\'s target until it is back.</td></tr><tr><td>On hold</td><td>Parked by a lead with a reason. Out of the target.</td></tr></table></div>';
+  if(lead) h+='<div class="card"><h4>For leads — every day</h4><ol><li><b>Delivery:</b> make sure every phone shows its real status, so the targets are right.</li><li><b>Sourcing → Add today\'s targets:</b> one press gives every account on the phones in play one red box. Phones that still have red boxes, and phones that are off, are left alone.</li><li><b>Promotions → Today, live:</b> accounts posted, posts logged, content sourced, each phone, and who is working — all from the boxes.</li><li><b>Count check</b> when the alarm rings: enter the reels count and the US trending position for each live audio.</li><li><b>End of day…</b> on Promotions writes the client report and clears the posted boxes.</li></ol></div>';
+  h+='</div>';
+  return h;
 }
 function vPromos(){
   var lead=isLead(), prog=postProgress(lead?null:myPostPhones()), aud=(STATE.audios||[]).slice();
@@ -849,7 +959,8 @@ function vPromos(){
   if(alarmDue()) h+='<div class="card promo alarm" style="margin-bottom:14px"><div class="disc" style="animation:spin 2s linear infinite"></div><div class="t"><b>Count check — '+esc(alarmSlotLabel())+'</b><small>Open each live audio on Instagram and enter the reels-using count and the US trending position.</small></div><button class="btn pri" onclick="openCountCheck()">Enter counts</button><button class="ghost" onclick="snoozeAlarm()">Snooze today</button></div>';
   // headline numbers
   var totalReels=live.reduce(function(s,a){ return s+audioStats(a).cur; },0), gain=live.reduce(function(s,a){ return s+audioStats(a).gain; },0);
-  h+='<div class="kpis">'+kpi('Reels using our audios',fmtN(totalReels),(gain>=0?'+':'')+fmtN(gain)+' today','var(--lime)')+kpi('Best chart position',charted.length?('#'+charted[0].s.rank):'—',charted.length?esc(charted[0].a.title):'no placements yet','var(--mag2)')+kpi('Posts out today',prog.posts,'of '+prog.postsTarget+' (4 per account) · '+prog.posted+'/'+prog.total+' accounts ticked','var(--cy)')+kpi('Achieved',done.length,'promotions marked done','var(--ink2)')+'</div>';
+  h+='<div class="kpis">'+kpi('Reels using our audios',fmtN(totalReels),(gain>=0?'+':'')+fmtN(gain)+' today','var(--lime)')+kpi('Best chart position',charted.length?('#'+charted[0].s.rank):'—',charted.length?esc(charted[0].a.title):'no placements yet','var(--mag2)')+kpi('Posts out today',prog.posts,'of '+prog.postsTarget+' (4 per account) · '+prog.posted+'/'+prog.total+' accounts done','var(--cy)')+kpi('Achieved',done.length,'promotions marked done','var(--ink2)')+'</div>';
+  h+=liveBoard();
   if(charted.length){ h+='<div class="sec-h"><b>US trending chart</b><span>placements right now</span><hr></div><div class="row" style="gap:8px;margin-bottom:10px">'+charted.map(function(x){ return '<span class="rank" onclick="editRank(\''+jsq(x.a.id)+'\')">#'+x.s.rank+' · '+esc(x.a.title)+'</span>'; }).join('')+'</div>'; }
   h+='<div class="sec-h"><b>Live promotions</b><span>what the team is pushing right now · click a number to update it · Full = every post, Partial = selected accounts</span><hr></div>';
   if(!live.length) h+='<div class="card empty">No live promotions. '+(lead?'Add one with + Promotion.':'')+'</div>';
@@ -872,7 +983,7 @@ function vPromos(){
 function promoCard(a,s,cls){
   var lead=isLead();
   return '<div class="card promo '+(cls||'s6')+' '+(s.kind==='partial'?'partial':'')+(s.done?' done':' live')+'"><div class="disc"></div><div class="t">'+(s.done?'':'<div class="livebar"><span class="livepill"><i></i>Live</span><span class="eqz"><i></i><i></i><i></i><i></i><i></i></span><span>promoting now</span></div>')+'<b title="'+esc(a.title)+'">'+esc(a.title||('Audio '+a.id))+'</b><small><span class="chip" style="padding:1px 8px">'+(s.kind==='partial'?'Partial':'Full')+'</span>'+(s.done?'<span class="chip" style="background:rgba(198,255,77,.14);color:var(--lime)">✓ achieved</span>':'')+(a.link?'<a href="'+esc(a.link)+'" target="_blank" rel="noopener">open ↗</a>':'')+
-    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' posted today</span>':'')+'</small>'+
+    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' accounts posted today</span>':'')+'</small>'+
     '<div class="row" style="margin-top:8px;gap:8px"><span class="rank'+(s.rank?'':' none')+'" onclick="'+(lead?'editRank(\''+jsq(a.id)+'\')':'')+'" title="US trending position">'+(s.rank?'#'+s.rank+' US':'not charting')+'</span>'+(lead?'<button class="ghost" onclick="promoMenu(\''+jsq(a.id)+'\',this)">'+IC.dots+'</button>':'')+'</div></div>'+
     spark(s.hist)+'<div class="n"><div class="v" onclick="'+(lead?'editCount(\''+jsq(a.id)+'\')':'')+'" title="reels using this audio">'+fmtN(s.cur)+'</div><div class="g '+(s.gain>0?'up':(s.gain<0?'dn':'flat'))+'">'+(s.gain>0?'+':'')+fmtN(s.gain)+' today</div></div></div>';
 }
@@ -1045,8 +1156,8 @@ function vDelivery(){
     h+='<div class="comp'+(dead?' dead':'')+'"><div class="comp-h"><b>'+esc(/^\d+$/.test(c)?'Computer '+c:c)+'</b><span class="chip" style="background:'+(dead?'rgba(255,77,109,.16)':'var(--s3)')+';color:'+(dead?'#ff8fa3':'var(--ink2)')+'">'+up+'/'+L.length+' in play</span>'+(is2?'<span class="chip" style="background:rgba(251,191,36,.14);color:#fde68a">'+is2+' issue'+(is2===1?'':'s')+'</span>':'')+'<div class="pb"><i style="width:'+(L.length?Math.round(up/L.length*100):0)+'%'+(dead?';background:var(--red)':'')+'"></i></div></div><div class="ph-list">'+L.map(function(p){ return phoneRow(p, posterBy[String(p.phone)]); }).join('')+'</div></div>';
   });
   h+='</div>';
-  h+='<div class="sec-h"><b>'+(lead?'Posting today':'My posting today')+'</b><span>one tick per account · the lowest orange cycle is used up</span><hr></div>';
-  h+='<div class="ig"><div class="card pad s8"><div class="row" style="gap:18px;align-items:center"><div><div class="big">'+prog.pct+'<small>%</small></div><div class="muted" style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">completion</div></div><div style="flex:1;min-width:200px">'+wave(prog.pct)+'<div class="legend" style="margin-top:8px"><span><b>'+prog.total+'</b>accounts</span><span><b class="lime">'+prog.posted+'</b>ticked</span><span><b class="mag">'+prog.left+'</b>left</span><span title="Post 1–4 entries on these accounts today (n/a counts). A blank slot is not a post."><b style="color:var(--cy)">'+prog.posts+'</b>posts of '+prog.postsTarget+'</span>'+(prog.nolog?'<span title="Ticked, but Post 1–4 is blank"><b style="color:var(--amb)">'+prog.nolog+'</b>ticked, no post logged</span>':'')+''+(prog.held?'<span><b style="color:var(--ink3)">'+prog.held+'</b>on hold'+(prog.heldPhones.length?' (P'+prog.heldPhones.join(', P')+')':'')+'</span>':'')+'</div></div></div>'+
+  h+='<div class="sec-h"><b>'+(lead?'Posting today':'My posting today')+'</b><span>press the box when an account\'s 4 posts are out · it uses the lowest ready content number</span><hr></div>';
+  h+='<div class="ig"><div class="card pad s8"><div class="row" style="gap:18px;align-items:center"><div><div class="big">'+prog.pct+'<small>%</small></div><div class="muted" style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">completion</div></div><div style="flex:1;min-width:200px">'+wave(prog.pct)+'<div class="legend" style="margin-top:8px"><span><b>'+prog.total+'</b>accounts</span><span><b class="lime">'+prog.posted+'</b>done</span><span><b class="mag">'+prog.left+'</b>left</span><span title="Post 1–4 entries on these accounts today (n/a counts). A blank slot is not a post."><b style="color:var(--cy)">'+prog.posts+'</b>posts of '+prog.postsTarget+'</span>'+(prog.nolog?'<span title="The box is green, but Post 1–4 is blank"><b style="color:var(--amb)">'+prog.nolog+'</b>done, no post logged</span>':'')+''+(prog.held?'<span><b style="color:var(--ink3)">'+prog.held+'</b>on hold'+(prog.heldPhones.length?' (P'+prog.heldPhones.join(', P')+')':'')+'</span>':'')+'</div></div></div>'+
     (nu?'<div class="nextup"><div class="arrow">'+IC.play+'</div><div style="flex:1;min-width:0"><b>Next up: @'+esc(nu.a.handle)+'</b><small>Phone '+esc(nu.a.phone)+' · U'+esc(nu.a.user)+' · A'+esc(nu.a.acct)+(nu.after?' · after @'+esc(nu.after.handle):' · start of your list')+'</small></div><button class="btn sm pri" onclick="jumpTo(\''+jsq(nk)+'\')">Jump</button></div>'
       :(prog.total?'<div class="nextup"><div class="arrow">'+IC.check+'</div><div><b>Everything in play is posted.</b><small>'+(prog.held?prog.held+' account'+(prog.held===1?' is':'s are')+' parked on held or disconnected phones.':'Nice work.')+'</small></div></div>':''))+'</div>';
   if(lead){
@@ -1058,7 +1169,8 @@ function vDelivery(){
   h+='</div>';
   if(!lead){ if(!SC.my && !SC._myLoading){ SC._myLoading=true; loadMyMonth(); } var mm=myMonthCard(); if(mm) h+='<div class="ig" style="margin-top:12px">'+mm.replace('s4','s12')+'</div>'; }
   // board
-  h+='<div class="sec-h"><b>Posting board</b><span>fill Post 1–4, then tick</span><hr></div>';
+  h+='<div class="sec-h"><b>Posting board</b><span>type Post 1–4, then press the box</span><hr></div>';
+  h+=stepStrip('post');
   h+='<div class="tbar"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><input id="pf-q" placeholder="Search handle…" value="'+esc(PF.q)+'" oninput="PF.q=this.value;renderView()">'+(PF.q?'<button class="clr" onclick="PF.q=\'\';renderView()">×</button>':'<span class="kb">/</span>')+'</div><div class="chips">'+[['all','All'],['todo','Not yet'],['done','Posted'],['hold','On hold']].map(function(x){ return '<button class="chip'+(PF.st===x[0]?' sel':'')+'" onclick="PF.st=\''+x[0]+'\';renderView()">'+x[1]+'</button>'; }).join('')+'</div></div>';
   var accts=(STATE.accounts||[]).filter(function(a){ return !set || set[String(a.phone)]; }).sort(sortAcc);
   var q=PF.q.trim().toLowerCase(); if(q) accts=accts.filter(function(a){ return String(a.handle).toLowerCase().indexOf(q)>=0; });
@@ -1202,14 +1314,15 @@ async function autoAssignPosting(){
 function vSourcing(){
   // a VA sees only the phones on their SOURCING roster (Jeth, Oct 5)
   var lead=isLead(), all=lead&&SF.scope!=='mine', set=all?null:mySrcPhones(), map=sourceMap(), sp=srcProgress(set);
-  var h=linkBanner()+wtBar('Sourcing')+topBar('Sourcing <em>pipeline</em>', 'Red = a cycle to source · orange = sourced and queued · green = posted. '+(lead?'Click a box to cycle it, + adds the next cycle, right-click renumbers.':'Click a red box when you have sourced that cycle.'), lead?scopeSeg(SF)+'<button class="btn sm sec" onclick="autoAssignSrc()">Auto-assign phones</button><button class="btn sm sec" onclick="recordDay()">Record day</button>':'');
+  var h=linkBanner()+wtBar('Sourcing')+topBar('Sourcing <em>pipeline</em>', 'Red = to source today · orange = sourced, ready to post · green = posted. '+(lead?'Click a box to change it, + adds the next number, right-click renumbers.':'Click a red box when that content is sourced.'), lead?scopeSeg(SF)+'<button class="btn sm pri" onclick="addTargetsAll()" title="One red box for every account on the phones in play that have none left">Add today\'s targets</button><button class="btn sm sec" onclick="autoAssignSrc()">Auto-assign phones</button><button class="btn sm sec" onclick="recordDay()">Record day</button>':'');
   if(!all){ var myPh=(STATE.phones||[]).filter(function(p){ return set[String(p.phone)]; }).sort(function(a,b){ return fnum(a.phone)-fnum(b.phone); });
     if(!myPh.length) h+='<div class="banner warn">'+IC.phone+'<div><b>No phones assigned to you on the sourcing roster.</b> '+(lead?'Pick a person and phones in Settings → Team.':'Ask your lead to put you on the sourcing roster (Settings → Team).')+'</div></div>';
     else h+='<div class="comp" style="margin-bottom:14px"><div class="comp-h"><b>My phones</b><span class="chip">'+myPh.filter(function(p){ return !isDown(p.phone); }).length+'/'+myPh.length+' in play</span><span class="muted" style="font-size:11px;font-weight:700">tap a phone to set its status</span></div><div class="ph-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px">'+myPh.map(function(p){ return phoneRow(p, null); }).join('')+'</div></div>';
   }
-  h+='<div class="kpis">'+kpi('Target',sp.target,'red + sourced today','var(--mag2)')+kpi('Sourced today',sp.today,'','var(--amb)')+kpi('Queued',sp.orange,'orange · ready to post','var(--cy)')+kpi('Completion',sp.pct+'%','',sp.pct>=100?'var(--lime)':(sp.pct>=50?'var(--amb)':'var(--mag2)'))+'</div>';
+  h+='<div class="kpis">'+kpi('To source today',sp.red,'red boxes left'+(sp.offRed?' · '+sp.offRed+' more on phones that are off':''),'var(--mag2)')+kpi('Sourced today',sp.today,'of '+sp.target+' for today','var(--amb)')+kpi('Ready to post',sp.orange,'orange · stock for the posters','var(--cy)')+kpi('Today done',sp.pct+'%',sp.target?'':'no red boxes yet — a lead adds today\'s targets',sp.pct>=100?'var(--lime)':(sp.pct>=50?'var(--amb)':'var(--mag2)'))+'</div>';
+  h+=stepStrip('src');
   h+='<div class="tbar"><div class="search'+(SF.q?' has':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><input id="sf-q" placeholder="Search handle…" value="'+esc(SF.q)+'" oninput="SF.q=this.value;renderView()">'+(SF.q?'<button class="clr" onclick="SF.q=\'\';renderView()">×</button>':'<span class="kb">/</span>')+'</div>'+
-    '<div class="chips">'+[['all','All'],['red','With targets'],['queued','Queued']].map(function(x){ return '<button class="chip'+(SF.st===x[0]?' sel':'')+'" onclick="SF.st=\''+x[0]+'\';renderView()">'+x[1]+'</button>'; }).join('')+'</div>'+
+    '<div class="chips">'+[['all','All'],['red','To source'],['queued','Ready to post']].map(function(x){ return '<button class="chip'+(SF.st===x[0]?' sel':'')+'" onclick="SF.st=\''+x[0]+'\';renderView()">'+x[1]+'</button>'; }).join('')+'<button class="chip'+(SF.full?' sel':'')+'" title="Older boxes are folded away so the red ones are easy to see" onclick="SF.full=!SF.full;renderView()">'+(SF.full?'Fold old boxes':'Show all boxes')+'</button></div>'+
     '</div>';
   var accts=(STATE.accounts||[]).filter(function(a){ return !set || set[String(a.phone)]; }).sort(sortAcc);
   var q=SF.q.trim().toLowerCase(); if(q) accts=accts.filter(function(a){ return String(a.handle).toLowerCase().indexOf(q)>=0; });
@@ -1279,9 +1392,18 @@ function srcRow(a, r){
   var hasCap=capHas(a);
   h+='<button class="btn sm sec capb'+(hasCap?' has':'')+'" onclick="openCaption(\''+jsq(k)+'\')" title="'+(hasCap?'The caption (text on the video) for this account':'No caption saved for this account yet')+'">Caption</button>';
   if(!isActiveAcct(a)) h+='<span class="pill" style="background:'+st[3]+';color:'+st[2]+'">'+esc(st[1])+'</span>';
-  h+='<span class="cnt"><b>'+countAt(r&&r.cells,n,2)+'</b> queued · <b>'+countAt(r&&r.cells,n,1)+'</b> red</span>';
+  h+='<span class="cnt"><b>'+countAt(r&&r.cells,n,2)+'</b> ready · <b>'+countAt(r&&r.cells,n,1)+'</b> to source</span>';
   h+='<div class="cells" style="flex:1">';
-  for(var i=0;i<n;i++){ var s=cellAt(r.cells,i), lbl=gdGet(r.nums,i)||(i+1); h+='<i class="cell s'+s+'" title="'+(lead?'Click: cycle · Right-click: renumber / delete':(s==='1'?'Click when sourced':(s==='2'?'Click to undo':'Posted')))+'" onclick="cycleSrc(\''+jsq(k)+'\','+i+',this)" oncontextmenu="event.preventDefault();'+(lead?'editSrcBox(\''+jsq(k)+'\','+i+')':'')+'">'+esc(lbl)+'</i>'; }
+  /* Dec 11 (Jeth: "on checking… there's a lot"): the restart loaded every account's stock, so a row was up to 12 orange boxes.
+     Now a row shows the red boxes and anything sourced today; the older stock folds into one "6 ready · #284–289" chip (click it,
+     or "Show all boxes", to open). Nothing is deleted — it is only folded. */
+  var fullRow=!!(SF.full||OPEN.sbox[k]), tdy=srcToday(), hid=0, lo='', hi='', pst=0, vis='';
+  for(var i=0;i<n;i++){ var s=cellAt(r.cells,i), lbl=gdGet(r.nums,i)||(i+1);
+    if(!(fullRow || s==='1' || (s!=='0' && String(gdGet(r.gdates,i)).replace('#','')===tdy))){ if(s==='2'){ hid++; if(lo==='') lo=lbl; hi=lbl; } else if(s==='3') pst++; continue; }
+    vis+='<i class="cell s'+s+'" title="'+(lead?'Click: cycle · Right-click: renumber / delete':(s==='1'?'Click when sourced':(s==='2'?'Click to undo':'Posted')))+'" onclick="cycleSrc(\''+jsq(k)+'\','+i+',this)" oncontextmenu="event.preventDefault();'+(lead?'editSrcBox(\''+jsq(k)+'\','+i+')':'')+'">'+esc(lbl)+'</i>'; }
+  if(!fullRow && (hid||pst)) h+='<span class="stock" title="Older boxes are folded. Click to show them." onclick="OPEN.sbox[\''+jsq(k)+'\']=true;renderView()">'+(hid?hid+' ready'+(lo!==''?' · #'+esc(lo)+(String(hi)!==String(lo)?'–'+esc(hi):''):''):'')+(hid&&pst?' · ':'')+(pst?pst+' posted':'')+'</span>';
+  h+=vis;
+  if(OPEN.sbox[k] && !SF.full) h+='<span class="stock" onclick="OPEN.sbox[\''+jsq(k)+'\']=false;renderView()">fold</span>';
   if(lead && n<SRC_QUEUE) h+='<button class="addbox" title="Add the next cycle (red)" onclick="addSrcBox(\''+jsq(k)+'\')">+</button>';
   h+='</div></div>';
   return h;
@@ -1297,7 +1419,7 @@ async function cycleSrc(k, idx, el){
   r.cells=setCellAt(r.cells,idx,next); r.va_code=myName();
   if(next==='2' && cur!=='2') r.gdates=gdSet(r.gdates,idx,stamp); else if(next!=='2') r.gdates=gdSet(r.gdates,idx,'');
   markDirty(k);
-  if(el){ el.className='cell s'+next; var row=el.closest('.ar'), n=srcLen(r); if(row){ var c=row.querySelector('.cnt'); if(c) c.innerHTML='<b>'+countAt(r.cells,n,2)+'</b> queued · <b>'+countAt(r.cells,n,1)+'</b> red'; } }
+  if(el){ el.className='cell s'+next; var row=el.closest('.ar'), n=srcLen(r); if(row){ var c=row.querySelector('.cnt'); if(c) c.innerHTML='<b>'+countAt(r.cells,n,2)+'</b> ready · <b>'+countAt(r.cells,n,1)+'</b> to source'; } }
   wtTick('Sourcing', k);   // Oct 13: every box click is timed work — starts the Sourcing timer if it isn't running
   queueCell({ kind:'src', phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, index:idx, state:next, va_code:myName(), admin:(isLead()?1:0) });
 }
@@ -2568,7 +2690,7 @@ async function start(){
   await loadCfg();
   try{ var want=sessionStorage.getItem('altr2_view'); if(want && tabsFor().some(function(t){ return t[0]===want; })) VIEW=want; }catch(e){}
   paintTabs(); paintTop();
-  try{ var c=JSON.parse(sessionStorage.getItem('altr2_state')||'null'); if(c&&c.d&&Date.now()-c.t<10*60*1000&&c.d.date===DATE){ STATE=c.d; } }catch(e){}
+  try{ var c=JSON.parse(sessionStorage.getItem('altr2_state')||'null'); if(c&&c.d&&Date.now()-c.t<10*60*1000&&c.d.date===DATE){ STATE=c.d; STATE_AT=c.t; } }catch(e){}
   renderView();
   loadState(!!STATE); pingPresence();
   if(VIEW==='history') loadHistory();
