@@ -453,6 +453,7 @@ main{color:var(--pg-ink)}
 .sp-chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;font-weight:700;color:var(--ink2);cursor:pointer} .sp-note{font-size:11.5px;color:var(--ink3);font-weight:600;margin-top:8px;line-height:1.5}
 .ph-offs{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:7px 4px 2px;margin-top:4px;border-top:1px dashed var(--line2)} .ph-offs>span{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink4);margin-right:2px}
 .phoff{border:1px dashed var(--line2);background:none;color:var(--ink3);border-radius:8px;padding:3px 8px;font:800 10.5px ui-monospace,Menlo,monospace;cursor:pointer} .phoff:hover{color:var(--lime);border-color:rgba(198,255,77,.5)}
+.ho-hd{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line2);border-radius:11px;margin-top:6px;cursor:pointer;font-size:12.5px;color:var(--ink2)} .ho-hd b{color:var(--ink)} .ho-hd span{flex:1;font-weight:700} .ho-hd em{font-style:normal;font-size:11px;font-weight:800;color:var(--ink3)} .ho-hd input{width:16px;height:16px}
 </style>
 </head>
 <body>
@@ -962,7 +963,7 @@ function vGuide(){
   h+='<div class="card"><h4>When something stops you</h4><table><tr><td>“Fill in Post 1, 2… first”</td><td>One of the four Post boxes on that row is empty. Type it (or N/A), then press the box again.</td></tr><tr><td>“No queued content” / “nothing queued”</td><td>That account has no orange box. Tell the sourcer or your lead — it cannot be marked done without content.</td></tr><tr><td>“Start your portal timer”</td><td>Your portal timer must be running on an ALTR Media task. Start it in the portal; the Studio carries on by itself.</td></tr><tr><td>An account or a whole phone is missing</td><td>A phone that is disconnected or on hold is not on the boards — bring it back from the “Off” line under its computer on Delivery. An account that is logged out or suspended waits on Fleet until its status is fixed.</td></tr><tr><td>“Only a lead can assign boxes”</td><td>You clicked an empty box. Only red boxes are yours to click.</td></tr><tr><td>“Save failed” / “Refresh failed”</td><td>The server was busy. Wait a few seconds and do it again — check that the box kept its colour.</td></tr></table></div>';
   h+='<div class="card"><h4>Where the numbers come from</h4><table><tr><td>Accounts posted</td><td>The green boxes on Delivery, on phones that are in play.</td></tr><tr><td>Posts logged</td><td>Every Post 1–4 slot that has something typed in it. The target is 4 for each account in play.</td></tr><tr><td>Content sourced</td><td>Red boxes turned orange today, out of today\'s red boxes.</td></tr><tr><td>Ready to post</td><td>All the orange boxes — the stock the posters can use.</td></tr><tr><td>“Live · updated”</td><td>Top right of every screen. The board refreshes by itself every few seconds; click it to refresh now.</td></tr></table></div>';
   h+='<div class="card"><h4>Phone status</h4><table><tr><td>Connected</td><td>Working. Its accounts are in today\'s target.</td></tr><tr><td>Has an issue</td><td>Still in the target, but something needs a look. Tell your lead what it is.</td></tr><tr><td>Disconnected</td><td>Cannot be used. The phone and its accounts leave the posting and sourcing boards and today\'s target. Tap it on the “Off” line under its computer (Delivery) when it is connected again and it all comes back.</td></tr><tr><td>On hold</td><td>Parked by a lead with a reason. Off the boards and out of the target until a lead takes it off hold.</td></tr></table></div>';
-  if(lead) h+='<div class="card"><h4>For leads — every day</h4><ol><li><b>Delivery:</b> make sure every phone shows its real status, so the targets are right.</li><li><b>Sourcing → Plan today\'s targets:</b> set the least ready content every account should have (for example 5). The Studio adds only the red boxes needed to reach it, leaves out phones that are off or have an issue, and splits the phones between the sourcers by their share (100 / 75 / 50%). You see the whole plan before anything is saved.</li><li><b>Promotions → Today, live:</b> accounts posted, posts logged, content sourced, each phone, and who is working — all from the boxes.</li><li><b>Count check</b> when the alarm rings: enter the reels count and the US trending position for each live audio.</li><li><b>End of day…</b> on Promotions writes the client report and clears the posted boxes.</li></ol></div>';
+  if(lead) h+='<div class="card"><h4>For leads — every day</h4><ol><li><b>Delivery:</b> make sure every phone shows its real status, so the targets are right.</li><li><b>Sourcing → Plan today\'s targets:</b> set the least ready content every account should have (for example 5). The Studio adds only the red boxes needed to reach it, leaves out phones that are off or have an issue, and splits the phones between the sourcers by their share (100 / 75 / 50%). You see the whole plan before anything is saved.</li><li><b>Delivery → What is left · hand over:</b> shows, live, every phone that still has accounts to post and who holds it. Tick the backups (100 / 75 / 50%) and the phones move to them; “Give the phones back” restores the lists afterwards.</li><li><b>Promotions → Today, live:</b> accounts posted, posts logged, content sourced, each phone, and who is working — all from the boxes.</li><li><b>Count check</b> when the alarm rings: enter the reels count and the US trending position for each live audio.</li><li><b>End of day…</b> on Promotions writes the client report and clears the posted boxes.</li></ol></div>';
   h+='</div>';
   return h;
 }
@@ -1101,6 +1102,83 @@ async function spApply(){
   SP.busy=false; closeModal(false);
   toast((added?'Added '+added+' red box'+(added===1?'':'es'):'No boxes added')+(doAl?' · phones assigned to '+alN+' sourcer'+(alN===1?'':'s'):'')+((failed||alFail)?' · '+(failed?failed+' boxes ':'')+(alFail?alFail+' assignment'+(alFail===1?'':'s')+' ':'')+'did not save — open the plan again to finish':''));
   loadState(true);
+}
+/* ══ Dec 11 — POSTING LEFT RIGHT NOW + HAND-OVER TO BACKUPS (Jeth, 8:38 PM: "analyze real time which phones still need to be posted …
+   so I can reassign it to the night shift VA as a backup just tonight … I'll pick a poster from Poster 4 to Poster 6") ══
+   · reads the same green boxes as everything else: per phone, accounts in play, done, left (and how many of the left have no content ready).
+   · a phone is "held" by the first posting-team row that lists it — the same rule the completion numbers use.
+   · hand-over moves WHOLE phones: off the holder's list, onto the backups' lists, split by share and weighted by accounts left.
+   · the lists as they were are remembered on this browser, so "Give the phones back" restores them. Only poster_set is called. */
+var HO={ take:{}, give:{}, inc:{}, busy:false };
+function hoSplit(x){ return String(x||'').split(',').map(function(y){ return y.trim(); }).filter(Boolean); }
+function hoPrev(){ try{ var v=JSON.parse(localStorage.getItem('altr_ho_prev')||'null'); if(v&&v.lists) return v; }catch(e){} return null; }
+function hoCompute(){
+  var map=postingMap(), sm=sourceMap(), per={};
+  (STATE.accounts||[]).forEach(function(a){ if(!isActiveAcct(a) || isDown(a.phone)) return; var ph=String(a.phone), o=per[ph]||(per[ph]={ ph:ph, acc:0, done:0, left:0, dry:0 }); o.acc++;
+    var r=map[keyOf(a)]; if(r && cellAt(r.cells,0)==='2'){ o.done++; return; } o.left++; var sr=sm[keyOf(a)], n=srcLen(sr); if(!sr || !countAt(sr.cells,n,2)) o.dry++; });
+  var rows=(STATE.posters||[]).slice().sort(function(a,b){ return fnum(a.id)-fnum(b.id); }).map(function(x){ return { id:String(x.id), eid:String(x.eid||''), name:String(x.name||x.eid||('Poster '+x.id)), person:!!String(x.eid||'').trim(), active:String(x.active||'').toUpperCase()!=='FALSE', phones:hoSplit(x.phones), cap:parseInt(x.cap,10)||100, acc:0, done:0, left:0 }; });
+  var holder={}; rows.forEach(function(r){ r.phones.forEach(function(ph){ if(!holder[ph]) holder[ph]=r.id; }); });
+  var byId={}; rows.forEach(function(r){ byId[r.id]=r; });
+  var phones=Object.keys(per).map(function(k){ return per[k]; }).sort(function(x,y){ return fnum(x.ph)-fnum(y.ph); });
+  phones.forEach(function(o){ o.holder=holder[o.ph]||''; var r=byId[o.holder]; if(r){ r.acc+=o.acc; r.done+=o.done; r.left+=o.left; } });
+  var tot={ acc:0, done:0, left:0, dry:0, phonesLeft:0 }; phones.forEach(function(o){ tot.acc+=o.acc; tot.done+=o.done; tot.left+=o.left; tot.dry+=o.dry; if(o.left) tot.phonesLeft++; });
+  // what moves: phones with accounts left, whose holder is being relieved (default: every holder), unless the phone is unticked
+  var weights={}, poolAcc=0, poolPh=0, poolDone=0;
+  phones.forEach(function(o){ o.takeHolder=(o.holder===''?true:(HO.take[o.holder]!==false)); o.move=!!(o.left>0 && o.takeHolder && HO.inc[o.ph]!==false); if(o.move){ weights[o.ph]=o.left; poolAcc+=o.left; poolPh++; poolDone+=o.done; } });
+  var team=rows.filter(function(r){ return r.person; }).map(function(r){ var v=HO.give[r.id]; if(v===undefined) v=(r.left>0||!r.active&&r.phones.length)?0:(r.phones.length?0:r.cap); return { id:r.id, eid:r.eid, name:r.name, share:parseInt(v,10)||0, row:r }; });
+  var al=spAlloc(weights, team); team.forEach(function(t){ var x=al[t.id]; t.gets=x?x.phones:[]; t.sum=x?x.sum:0; });
+  return { phones:phones, rows:rows, byId:byId, tot:tot, team:team, poolAcc:poolAcc, poolPh:poolPh, poolDone:poolDone };
+}
+function hoOpen(){ if(!isLead()){ toast('Only a lead can hand phones over'); return; } HO.take={}; HO.give={}; HO.inc={}; HO.busy=false; $('modal').classList.add('wide'); openModal('<div class="md-h"><h3>Posting left right now</h3></div>'); hoRender(); }
+function hoSet(kind, a, b){ if(HO.busy) return; if(kind==='take') HO.take[String(a)]=!!b; else if(kind==='inc') HO.inc[String(a)]=!!b; else if(kind==='give') HO.give[String(a)]=parseInt(b,10)||0; hoRender(); }
+function hoRender(){
+  var m=$('modal'); if(!m || !m.classList.contains('on')) return; var P=hoCompute(), sc=m.scrollTop, T=P.tot, prev=hoPrev();
+  var h='<div class="md-h"><h3>Posting left right now</h3><p><b>'+T.left+'</b> account'+(T.left===1?'':'s')+' still to post on '+T.phonesLeft+' phone'+(T.phonesLeft===1?'':'s')+' · '+T.done+' of '+T.acc+' done'+(T.dry?' · <b>'+T.dry+'</b> of those left have no content ready (they cannot be marked done until one is sourced)':'')+'. Live · '+esc(liveAge())+'.</p></div><div class="md-b">';
+  h+='<div class="sp-h" style="margin-top:2px">Who holds what is left</div>';
+  var holders=P.rows.filter(function(r){ return r.left>0; });
+  if(!holders.length && !P.phones.some(function(o){ return o.left>0 && !o.holder; })) h+='<div class="sp-note">Nothing is left to post on the phones in play.</div>';
+  holders.forEach(function(r){ var on=HO.take[r.id]!==false; h+='<label class="ho-hd"><input type="checkbox"'+(on?' checked':'')+' onchange="hoSet(\'take\',\''+jsq(r.id)+'\',this.checked)"><b>'+esc(natName(r.name))+'</b><span>'+r.left+' left · '+r.done+' of '+r.acc+' done</span><em>'+(on?'hand over what is left':'keeps their phones')+'</em></label>'; });
+  h+='<table class="sp-t" style="margin-top:8px"><tr><th></th><th>Phone</th><th>Held by</th><th>Done</th><th>Left</th><th></th></tr>';
+  P.phones.filter(function(o){ return o.left>0; }).forEach(function(o){ var r=P.byId[o.holder];
+    h+='<tr class="'+(o.move?'':'off')+'"><td><input type="checkbox"'+(o.move?' checked':'')+(o.takeHolder?'':' disabled')+' onchange="hoSet(\'inc\',\''+jsq(o.ph)+'\',this.checked)"></td><td><b>P'+esc(o.ph)+'</b></td><td>'+(r?esc(firstName(r.name)):'<small>nobody</small>')+'</td><td>'+o.done+'<small> of '+o.acc+'</small></td><td><b class="add">'+o.left+'</b></td><td>'+(o.dry?'<small>'+o.dry+' with no content ready</small>':'')+(o.move&&o.done?'<small>'+(o.dry?' · ':'')+o.done+' already done move with the phone</small>':'')+'</td></tr>'; });
+  h+='</table>';
+  h+='<div class="sp-sum"><b>'+P.poolAcc+'</b> account'+(P.poolAcc===1?'':'s')+' on <b>'+P.poolPh+'</b> phone'+(P.poolPh===1?'':'s')+' to hand over</div>';
+  h+='<div class="sp-h">Backups who take them</div>';
+  if(!P.team.length) h+='<div class="sp-note">Nobody is on the posting team. Pick the people in Settings → Team first.</div>';
+  P.team.forEach(function(t){ h+='<div class="sp-va">'+face(t.eid, t.name, '', 'av2', 'width:30px;height:30px;font-size:10px')+'<div class="nm"><b>'+esc(natName(t.name))+(t.row.active?'':' <small style="display:inline">· not ticked for today</small>')+'</b><small>'+(t.share>0?(t.gets.length?'gets P'+esc(t.gets.join(', P'))+' · '+t.sum+' account'+(t.sum===1?'':'s')+' to post':'nothing to take'):(t.row.left?'has '+t.row.left+' of their own left':'not a backup'))+'</small></div><div class="seg">'+[100,75,50,0].map(function(v){ return '<button class="'+(t.share===v?'on':'')+'" onclick="hoSet(\'give\',\''+jsq(t.id)+'\','+v+')">'+(v?v+'%':'Off')+'</button>'; }).join('')+'</div></div>'; });
+  h+='<div class="sp-note">Backup not in the list? Add them in Settings → Team (Poster 4–6: pick the person), then open this again. They need their portal timer on an ALTR Media task to mark posts. A phone moves whole: anything already posted on it today is counted under the backup from then on. The lists as they are now are remembered so you can give the phones back.</div>';
+  var can=P.poolPh>0 && P.team.some(function(t){ return t.share>0; });
+  h+='</div><div class="md-f">'+(prev?'<button class="btn sec" onclick="hoRestore()"'+(HO.busy?' disabled':'')+' title="Puts every poster\'s phone list back to what it was before the last hand-over ('+esc(prev.when||'')+')">Give the phones back</button>':'')+'<span style="flex:1"></span><button class="btn sec" onclick="closeModal(false)"'+(HO.busy?' disabled':'')+'>Close</button><button class="btn pri" onclick="hoApply()"'+((HO.busy||!can)?' disabled':'')+'>'+(HO.busy?'Working…':(can?'Hand over '+P.poolAcc+' account'+(P.poolAcc===1?'':'s')+' on '+P.poolPh+' phone'+(P.poolPh===1?'':'s'):'Pick a backup (100 / 75 / 50%)'))+'</button></div>';
+  m.innerHTML=h; m.scrollTop=sc;
+}
+async function hoWrite(lists, activate){   // lists: { rosterId: 'a, b, c' }
+  var okN=0, bad=0, ids=Object.keys(lists);
+  for(var i=0;i<ids.length;i++){ toast('Saving phone lists… '+(i+1)+' of '+ids.length); var body={ action:'poster_set', id:ids[i], phones:lists[ids[i]] }; if(activate && activate[ids[i]]) body.active='TRUE';
+    try{ var r=await apiPost(body); if(r&&r.ok){ okN++; var row=(STATE.posters||[]).filter(function(x){ return String(x.id)===String(ids[i]); })[0]; if(row){ row.phones=lists[ids[i]]; if(body.active) row.active='TRUE'; } } else bad++; }catch(e){ bad++; } }
+  return { ok:okN, bad:bad };
+}
+async function hoApply(){
+  if(HO.busy || !isLead()) return; var P=hoCompute(); if(!P.poolPh || !P.team.some(function(t){ return t.share>0; })){ toast('Pick a backup first'); return; }
+  var moving={}; P.phones.forEach(function(o){ if(o.move) moving[o.ph]=1; });
+  var lists={}, activate={}, before={};
+  P.rows.forEach(function(r){ before[r.id]=r.phones.join(', '); var keep=r.phones.filter(function(ph){ return !moving[ph]; }), t=P.team.filter(function(x){ return x.id===r.id; })[0], gets=(t&&t.share>0)?t.gets:[];
+    var now=keep.concat(gets.filter(function(ph){ return keep.indexOf(ph)<0; })).sort(function(a,b){ return fnum(a)-fnum(b); }).join(', ');
+    if(now!==before[r.id]){ lists[r.id]=now; if(gets.length && !r.active) activate[r.id]=1; } });
+  if(!Object.keys(lists).length){ toast('Nothing to change'); return; }
+  HO.busy=true; hoRender();
+  if(!hoPrev()){ try{ localStorage.setItem('altr_ho_prev', JSON.stringify({ at:Date.now(), when:phtClock()+' '+DATE, lists:before })); }catch(e){} }   // keep the FIRST lists of the night, so a second hand-over still restores to the morning lists
+  var res=await hoWrite(lists, activate);
+  HO.busy=false; closeModal(false);
+  toast(res.bad?('Saved '+res.ok+' list'+(res.ok===1?'':'s')+' · '+res.bad+' did not save — open it again and press Hand over once more'):('Handed over '+P.poolAcc+' account'+(P.poolAcc===1?'':'s')+' on '+P.poolPh+' phone'+(P.poolPh===1?'':'s')+' to the backups'));
+  loadState(true);
+}
+async function hoRestore(){
+  var prev=hoPrev(); if(!prev || HO.busy || !isLead()) return;
+  if(!(await confirmBox('Give the phones back?', 'Every poster\'s phone list goes back to what it was before the hand-over ('+(prev.when||'earlier')+'). Nothing that was posted is undone.', 'Give them back'))){ $('modal').classList.add('wide'); openModal('<div class="md-h"><h3>Posting left right now</h3></div>'); hoRender(); return; }
+  var lists={}; (STATE.posters||[]).forEach(function(x){ var id=String(x.id); if(prev.lists[id]!==undefined && hoSplit(prev.lists[id]).join(', ')!==hoSplit(x.phones).join(', ')) lists[id]=prev.lists[id]; });
+  var res=Object.keys(lists).length?await hoWrite(lists, null):{ ok:0, bad:0 };
+  if(!res.bad){ try{ localStorage.removeItem('altr_ho_prev'); }catch(e){} }
+  toast(res.bad?(res.bad+' list'+(res.bad===1?'':'s')+' did not save — try again'):'Phone lists are back to how they were'); loadState(true);
 }
 function vPromos(){
   var lead=isLead(), prog=postProgress(lead?null:myPostPhones()), aud=(STATE.audios||[]).slice();
@@ -1297,7 +1375,7 @@ function vDelivery(){
   var phones=(STATE.phones||[]).slice().sort(function(a,b){ return fnum(a.phone)-fnum(b.phone); });
   var mine=all?phones:phones.filter(function(p){ return set[String(p.phone)]; });
   var prog=postProgress(set), nu=nextUp(prog), nk=nu?keyOf(nu.a):'';
-  var h=topBar('Delivery', all?'the whole fleet — phones, posting, who is where':'your phones and your accounts', (lead?scopeSeg(PF)+'<button class="btn sm sec" onclick="autoAssignPosting()">Auto-assign phones</button>':''));
+  var h=topBar('Delivery', all?'the whole fleet — phones, posting, who is where':'your phones and your accounts', (lead?scopeSeg(PF)+'<button class="btn sm pri" onclick="hoOpen()" title="See what is still to post right now and hand those phones to backup posters">What is left · hand over</button><button class="btn sm sec" onclick="autoAssignPosting()">Auto-assign phones</button>':''));
   h+=linkBanner()+wtBar('Posting');
   if(!all && !mine.length) h+='<div class="banner warn">'+IC.phone+'<div><b>No phones assigned to you'+(lead?' on the posting roster':' yet')+'.</b> '+(lead?'Pick a person and phones in Settings → Team.':'Ask your lead to put you on the posting roster (Settings → Team).')+'</div></div>';
   try{ var rk='altr2_phchk_'+myId()+'_'+phtToday(); if(mine.length && !sessionStorage.getItem(rk)){ h+='<div class="banner info">'+IC.phone+'<div style="flex:1"><b>Check your phones first.</b> Tap each phone to set its real status — a disconnected or on-hold phone drops out of today\'s targets by itself.</div><button class="btn sm pri" onclick="sessionStorage.setItem(\''+rk+'\',1);this.closest(\'.banner\').remove()">Done</button></div>'; } }catch(e){}
