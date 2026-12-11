@@ -444,6 +444,15 @@ main{color:var(--pg-ink)}
 .gd table{width:100%;border-collapse:collapse} .gd td{font-size:12.5px;line-height:1.5;color:var(--ink2);padding:7px 0;border-top:1px solid var(--line);vertical-align:top} .gd tr:first-child td{border-top:0} .gd td:first-child{color:var(--ink);font-weight:800;width:42%;padding-right:12px}
 .ar .h b a.igh{color:inherit;text-decoration:none;border-bottom:1px dashed var(--line3);cursor:pointer} .ar .h b a.igh:hover{color:var(--lime);border-bottom-color:var(--lime)}
 .ar .igb{flex:none;display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:9px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--ink2);font-size:11px;font-weight:800;text-decoration:none;white-space:nowrap} .ar .igb:hover{color:var(--lime);border-color:rgba(198,255,77,.5)}
+#modal.wide{width:min(900px,calc(100vw - 24px))}
+.sp-min{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px;font-size:13px;color:var(--ink)} .sp-min input{width:64px;text-align:center;font-weight:800;font-size:15px;padding:6px 4px} .sp-min span{font-size:11.5px;color:var(--ink3);font-weight:600}
+.sp-t{width:100%;border-collapse:collapse;font-size:12.5px} .sp-t th{text-align:left;font-size:10.5px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;padding:6px 8px;border-bottom:1px solid var(--line2)} .sp-t td{padding:7px 8px;border-bottom:1px solid var(--line);color:var(--ink2);vertical-align:middle} .sp-t td b{color:var(--ink)} .sp-t td small{color:var(--ink3);font-weight:600;font-size:11px} .sp-t tr.off td{opacity:.55} .sp-t td b.add{color:#ffb3c0;font-family:'Space Grotesk',sans-serif;font-size:14px} .sp-t input[type=checkbox]{width:16px;height:16px;cursor:pointer}
+.sp-sum{margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--s3);font-size:12.5px;color:var(--ink2);font-weight:700} .sp-sum b{color:var(--ink);font-family:'Space Grotesk',sans-serif;font-size:15px}
+.sp-h{margin:16px 0 6px;font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;color:var(--ink)}
+.sp-va{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)} .sp-va .nm{flex:1;min-width:0} .sp-va .nm b{display:block;font-size:12.5px;color:var(--ink)} .sp-va .nm small{display:block;font-size:11px;color:var(--ink3);font-weight:600;margin-top:1px} .sp-va .seg{flex:none} .sp-va .seg button{padding:6px 10px}
+.sp-chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;font-weight:700;color:var(--ink2);cursor:pointer} .sp-note{font-size:11.5px;color:var(--ink3);font-weight:600;margin-top:8px;line-height:1.5}
+.ph-offs{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:7px 4px 2px;margin-top:4px;border-top:1px dashed var(--line2)} .ph-offs>span{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink4);margin-right:2px}
+.phoff{border:1px dashed var(--line2);background:none;color:var(--ink3);border-radius:8px;padding:3px 8px;font:800 10.5px ui-monospace,Menlo,monospace;cursor:pointer} .phoff:hover{color:var(--lime);border-color:rgba(198,255,77,.5)}
 </style>
 </head>
 <body>
@@ -905,7 +914,7 @@ function liveBoard(){
   h+='<div class="lv-row"><div class="lv-big" style="color:'+scc+'">'+sp.today+'<small> / '+sp.target+'</small></div><div class="lv-main"><div class="lv-t"><b>Content sourced</b><span>'+(sp.target?sp.pct+'% · '+sp.red+' still red':'no target set today')+'</span></div><div class="lv-bar"><i style="width:'+Math.min(100,sp.pct)+'%;background:'+scc+'"></i></div><div class="lv-s"><b style="color:var(--ink)">'+sp.orange+'</b> ready to post (orange)'+(sp.offRed?' · '+sp.offRed+' red box'+(sp.offRed===1?'':'es')+' on phones that are off, not counted':'')+'</div></div><button class="btn sm sec" onclick="go(\'sourcing\')">Open Sourcing</button></div>';
   // one chip per phone: done / accounts
   var map=postingMap(), per={}; (STATE.accounts||[]).forEach(function(a){ if(!isActiveAcct(a)) return; var o=per[a.phone]=per[a.phone]||{ t:0, d:0 }; o.t++; var r=map[keyOf(a)]; if(r&&cellAt(r.cells,0)==='2') o.d++; });
-  var phs=Object.keys(per).sort(function(a,b){ return (isDown(a)?1:0)-(isDown(b)?1:0) || fnum(a)-fnum(b); });
+  var phs=Object.keys(per).filter(function(ph){ return !isDown(ph); }).sort(function(a,b){ return fnum(a)-fnum(b); });
   if(phs.length) h+='<div class="lv-phs">'+phs.map(function(ph){ var o=per[ph], off=isDown(ph); return '<span class="lv-ph '+(off?'off':(o.d>=o.t?'done':(o.d?'part':'')))+'" title="Phone '+esc(ph)+(off?' — '+esc(downReason(ph))+', out of today\'s target':' — '+o.d+' of '+o.t+' accounts posted')+'">P'+esc(ph)+' '+(off?'off':'<b>'+o.d+'/'+o.t+'</b>')+'</span>'; }).join('')+'</div>';
   h+='</div>';
   // who did what — from the names saved with each box
@@ -950,10 +959,10 @@ function vGuide(){
   h+='<div class="card"><h4>The boxes</h4><table><tr><td>'+sw('rgba(255,77,109,.2)','rgba(255,77,109,.55)')+'Red</td><td>Content to source today. This is the sourcer\'s target.</td></tr><tr><td>'+sw('rgba(255,159,28,.2)','rgba(255,159,28,.6)')+'Orange</td><td>Sourced and ready. The posters use these, lowest number first.</td></tr><tr><td>'+sw('rgba(198,255,77,.16)','rgba(198,255,77,.5)')+'Green</td><td>Posted. Nothing more to do.</td></tr><tr><td>The number in a box</td><td>The content number for that account.</td></tr><tr><td>“6 ready · #284–289”</td><td>Older orange boxes, folded so the red ones are easy to see. Click it to open them.</td></tr></table></div>';
   h+='<div class="card"><h4>If you are posting — Delivery</h4><ol><li><b>Check your phones first.</b> Tap a phone and set its real status. A disconnected phone leaves today\'s target by itself.</li><li>Open the account on the phone and <b>post its 4 posts</b>.</li><li>On that account\'s row, <b>type Post 1, Post 2, Post 3 and Post 4</b> as you post (the team logs the IP of each post). Nothing to log for one of them? Type <b>N/A</b>. A blank slot is not counted as a post.</li><li><b>Press the box at the end of the row.</b> It turns green and shows the content number it used. That account is done for today.</li><li>Follow <b>Next up</b> at the top — it always points at the next account that is not done.</li><li>Pressed a box by mistake? Press it again to undo.</li><li><b>Open IG</b> on a row (or the @name itself) opens that account on Instagram in a new tab, to check the post, the audio and how many went out today.</li></ol></div>';
   h+='<div class="card"><h4>If you are sourcing — Sourcing</h4><ol><li>Look for the <b>red boxes</b>. Each one is one piece of content to source for that account today.</li><li>Press <b>Caption</b> on the row to see the text that goes on the video for that account, and <b>Copy</b> it.</li><li>When that content is sourced and ready, <b>click the red box</b>. It turns orange — ready for the posters.</li><li>Clicked the wrong one? Click the orange box again and it goes back to red.</li><li><b>To source today</b> at the top is how many red boxes are left. When it reaches 0 you are done.</li><li>No red boxes at all? A lead has not added today\'s targets yet — tell your lead.</li></ol></div>';
-  h+='<div class="card"><h4>When something stops you</h4><table><tr><td>“Fill in Post 1, 2… first”</td><td>One of the four Post boxes on that row is empty. Type it (or N/A), then press the box again.</td></tr><tr><td>“No queued content” / “nothing queued”</td><td>That account has no orange box. Tell the sourcer or your lead — it cannot be marked done without content.</td></tr><tr><td>“Start your portal timer”</td><td>Your portal timer must be running on an ALTR Media task. Start it in the portal; the Studio carries on by itself.</td></tr><tr><td>The row is grey and cannot be pressed</td><td>The phone is disconnected or on hold, or the account is not active. Fix the status on Delivery (phone) or Fleet (account).</td></tr><tr><td>“Only a lead can assign boxes”</td><td>You clicked an empty box. Only red boxes are yours to click.</td></tr><tr><td>“Save failed” / “Refresh failed”</td><td>The server was busy. Wait a few seconds and do it again — check that the box kept its colour.</td></tr></table></div>';
+  h+='<div class="card"><h4>When something stops you</h4><table><tr><td>“Fill in Post 1, 2… first”</td><td>One of the four Post boxes on that row is empty. Type it (or N/A), then press the box again.</td></tr><tr><td>“No queued content” / “nothing queued”</td><td>That account has no orange box. Tell the sourcer or your lead — it cannot be marked done without content.</td></tr><tr><td>“Start your portal timer”</td><td>Your portal timer must be running on an ALTR Media task. Start it in the portal; the Studio carries on by itself.</td></tr><tr><td>An account or a whole phone is missing</td><td>A phone that is disconnected or on hold is not on the boards — bring it back from the “Off” line under its computer on Delivery. An account that is logged out or suspended waits on Fleet until its status is fixed.</td></tr><tr><td>“Only a lead can assign boxes”</td><td>You clicked an empty box. Only red boxes are yours to click.</td></tr><tr><td>“Save failed” / “Refresh failed”</td><td>The server was busy. Wait a few seconds and do it again — check that the box kept its colour.</td></tr></table></div>';
   h+='<div class="card"><h4>Where the numbers come from</h4><table><tr><td>Accounts posted</td><td>The green boxes on Delivery, on phones that are in play.</td></tr><tr><td>Posts logged</td><td>Every Post 1–4 slot that has something typed in it. The target is 4 for each account in play.</td></tr><tr><td>Content sourced</td><td>Red boxes turned orange today, out of today\'s red boxes.</td></tr><tr><td>Ready to post</td><td>All the orange boxes — the stock the posters can use.</td></tr><tr><td>“Live · updated”</td><td>Top right of every screen. The board refreshes by itself every few seconds; click it to refresh now.</td></tr></table></div>';
-  h+='<div class="card"><h4>Phone status</h4><table><tr><td>Connected</td><td>Working. Its accounts are in today\'s target.</td></tr><tr><td>Has an issue</td><td>Still in the target, but something needs a look. Tell your lead what it is.</td></tr><tr><td>Disconnected</td><td>Cannot be used. Its accounts leave today\'s target until it is back.</td></tr><tr><td>On hold</td><td>Parked by a lead with a reason. Out of the target.</td></tr></table></div>';
-  if(lead) h+='<div class="card"><h4>For leads — every day</h4><ol><li><b>Delivery:</b> make sure every phone shows its real status, so the targets are right.</li><li><b>Sourcing → Add today\'s targets:</b> one press gives every account on the phones in play one red box. Phones that still have red boxes, and phones that are off, are left alone.</li><li><b>Promotions → Today, live:</b> accounts posted, posts logged, content sourced, each phone, and who is working — all from the boxes.</li><li><b>Count check</b> when the alarm rings: enter the reels count and the US trending position for each live audio.</li><li><b>End of day…</b> on Promotions writes the client report and clears the posted boxes.</li></ol></div>';
+  h+='<div class="card"><h4>Phone status</h4><table><tr><td>Connected</td><td>Working. Its accounts are in today\'s target.</td></tr><tr><td>Has an issue</td><td>Still in the target, but something needs a look. Tell your lead what it is.</td></tr><tr><td>Disconnected</td><td>Cannot be used. The phone and its accounts leave the posting and sourcing boards and today\'s target. Tap it on the “Off” line under its computer (Delivery) when it is connected again and it all comes back.</td></tr><tr><td>On hold</td><td>Parked by a lead with a reason. Off the boards and out of the target until a lead takes it off hold.</td></tr></table></div>';
+  if(lead) h+='<div class="card"><h4>For leads — every day</h4><ol><li><b>Delivery:</b> make sure every phone shows its real status, so the targets are right.</li><li><b>Sourcing → Plan today\'s targets:</b> set the least ready content every account should have (for example 5). The Studio adds only the red boxes needed to reach it, leaves out phones that are off or have an issue, and splits the phones between the sourcers by their share (100 / 75 / 50%). You see the whole plan before anything is saved.</li><li><b>Promotions → Today, live:</b> accounts posted, posts logged, content sourced, each phone, and who is working — all from the boxes.</li><li><b>Count check</b> when the alarm rings: enter the reels count and the US trending position for each live audio.</li><li><b>End of day…</b> on Promotions writes the client report and clears the posted boxes.</li></ol></div>';
   h+='</div>';
   return h;
 }
@@ -998,6 +1007,101 @@ async function poPush(){
 function igUrl(hd){ hd=String(hd==null?'':hd).trim().replace(/^@+/,'').replace(/\s+/g,''); return hd?('https://www.instagram.com/'+encodeURIComponent(hd)+'/'):''; }
 function igHandle(a){ var u=igUrl(a&&a.handle), t='@'+esc(a&&a.handle); return u?('<a class="igh" href="'+esc(u)+'" target="_blank" rel="noopener" title="Open '+t+' on Instagram (new tab)" onclick="event.stopPropagation()">'+t+'</a>'):t; }
 function igBtn(a){ var u=igUrl(a&&a.handle); return u?('<a class="igb" href="'+esc(u)+'" target="_blank" rel="noopener" title="Open @'+esc(a.handle)+' on Instagram in a new tab — check the audio and today\'s posts" onclick="event.stopPropagation()">Open IG ↗</a>'):''; }
+/* ══ Dec 11 — SOURCING PLANNER (Jeth: "analyze how many target should we put for each phone … a minimum of 5 queued … if the phone
+   already has more than 5 it doesn't need a target that day … phones with an issue or disconnected don't need a target … then
+   allocate it on the VAs … set the percentage 75, 50 or 100% for each VA, the way we do it on the posting") ══
+   · stock of an account = orange (ready) + red (already asked for). An account below the minimum gets red boxes up to it — never more,
+     so pressing twice adds nothing. A phone whose accounts all have enough gets no target.
+   · connected phones are in by default; "has an issue", disconnected and on-hold phones are out (the lead can tick one back in).
+   · the phones are then split between the active sourcers, heaviest phone first, to whoever is furthest below their share.
+   Uses actions the backend already has (cells_batch, sourcer_set). Nothing is written until Apply. */
+var SP={ min:5, inc:{}, share:{}, alloc:true, busy:false, loaded:false };
+function spPrefs(){ if(SP.loaded) return; SP.loaded=true; try{ var m=parseInt(localStorage.getItem('altr_sp_min')||'',10); if(!isNaN(m)&&m>=0&&m<=14) SP.min=m; var sh=JSON.parse(localStorage.getItem('altr_sp_share')||'{}'); if(sh&&typeof sh==='object') SP.share=sh; }catch(e){} }
+function spAge(p){ var t=tsNum(p&&p.updated_at); if(!t) return ''; var d=Math.floor((Date.now()-t)/86400000); return d<=0?'since today':(d===1?'since yesterday':'for '+d+' days'); }
+function spAlloc(weights, team){
+  var b=team.filter(function(t){ return t.share>0; }).map(function(t){ return { id:String(t.id), sh:t.share/100, sum:0, phones:[] }; }), out={};
+  if(!b.length) return out;
+  Object.keys(weights).filter(function(ph){ return weights[ph]>0; }).sort(function(x,y){ return (weights[y]-weights[x])||(fnum(x)-fnum(y)); }).forEach(function(ph){
+    var add=weights[ph], best=b[0], bs=(b[0].sum+add)/b[0].sh;
+    for(var i=1;i<b.length;i++){ var sc=(b[i].sum+add)/b[i].sh; if(sc<bs || (sc===bs && b[i].phones.length<best.phones.length)){ bs=sc; best=b[i]; } }
+    best.phones.push(ph); best.sum+=add; });
+  b.forEach(function(x){ x.phones.sort(function(u,v){ return fnum(u)-fnum(v); }); out[x.id]=x; });
+  return out;
+}
+function spCompute(){
+  var map=sourceMap(), per={}, mk=function(ph, p){ return per[ph]||(per[ph]={ ph:ph, st:phoneStatus(ph), age:p?spAge(p):'', reason:String(p&&p.reason||''), acc:0, lo:null, hi:0, red:0, ready:0, add:0, capped:0, noBox:0, adds:[] }); };
+  (STATE.phones||[]).forEach(function(p){ mk(String(p.phone), p); });
+  (STATE.accounts||[]).forEach(function(a){
+    if(!isActiveAcct(a)) return; var o=mk(String(a.phone), phoneOf(a.phone)); o.acc++;
+    var r=map[keyOf(a)], n=srcLen(r); if(!n){ o.noBox++; return; }
+    var red=countAt(r.cells,n,1), ready=countAt(r.cells,n,2), stock=red+ready;
+    o.red+=red; o.ready+=ready; o.lo=(o.lo===null?stock:Math.min(o.lo,stock)); o.hi=Math.max(o.hi,stock);
+    var need=Math.max(0, SP.min-stock), room=Math.max(0, SRC_QUEUE-n), add=Math.min(need,room);
+    if(need>room) o.capped+=(need-room);
+    if(add>0){ o.add+=add; o.adds.push({ a:a, r:r, n:n, add:add }); }
+  });
+  var phones=Object.keys(per).map(function(k){ return per[k]; }).filter(function(o){ return o.acc>0; }).sort(function(x,y){ return fnum(x.ph)-fnum(y.ph); });
+  var totalAdd=0, totalRed=0, nPh=0, weights={};
+  phones.forEach(function(o){ o.off=(o.st==='disconnected'||o.st==='hold'); o.inc=o.off?false:((SP.inc[o.ph]===undefined)?(o.st==='connected'):!!SP.inc[o.ph]); if(!o.inc) return; totalAdd+=o.add; totalRed+=o.red; if(o.add) nPh++; weights[o.ph]=o.red+o.add; });
+  var team=activeRoster(STATE.sourcers).map(function(x){ var v=SP.share[String(x.id)]; v=(v===undefined)?100:(parseInt(v,10)||0); return { id:String(x.id), eid:x.eid||'', name:x.name||x.eid||'', share:v }; });
+  var al=spAlloc(weights, team); team.forEach(function(t){ var x=al[t.id]; t.phones=x?x.phones:[]; t.sum=x?x.sum:0; });
+  return { phones:phones, totalAdd:totalAdd, totalRed:totalRed, nPh:nPh, team:team };
+}
+function spOpen(){ if(!isLead()){ toast('Only a lead can plan the targets'); return; } spPrefs(); SP.inc={}; SP.busy=false; var m=$('modal'); m.classList.add('wide'); openModal('<div class="md-h"><h3>Plan today\'s sourcing</h3></div>'); spRender(); }
+function spSet(kind, a, b){
+  if(SP.busy) return;
+  if(kind==='min'){ var v=parseInt(a,10); if(isNaN(v)) v=SP.min; SP.min=Math.max(0, Math.min(14, v)); try{ localStorage.setItem('altr_sp_min', String(SP.min)); }catch(e){} }
+  else if(kind==='inc'){ SP.inc[String(a)]=!!b; }
+  else if(kind==='share'){ SP.share[String(a)]=parseInt(b,10)||0; try{ localStorage.setItem('altr_sp_share', JSON.stringify(SP.share)); }catch(e){} }
+  else if(kind==='alloc'){ SP.alloc=!!a; }
+  spRender();
+}
+function spRender(){
+  var m=$('modal'); if(!m || !m.classList.contains('on')) return; var P=spCompute(), sc=m.scrollTop, stName=function(st){ var x=PH_ST.filter(function(y){ return y[0]===st; })[0]; return x?x[1]:st; };
+  var h='<div class="md-h"><h3>Plan today\'s sourcing</h3><p>Say how much ready content every account should have. The Studio works out the red boxes each phone needs, leaves out the phones that cannot be worked on, and splits the phones between your sourcers. <b>Nothing changes until you press Apply.</b></p></div><div class="md-b">';
+  h+='<div class="sp-min"><b>Keep at least</b><button class="btn sm sec" onclick="spSet(\'min\','+(SP.min-1)+')">−</button><input id="sp-min" type="number" min="0" max="14" value="'+SP.min+'" onchange="spSet(\'min\',this.value)"><button class="btn sm sec" onclick="spSet(\'min\','+(SP.min+1)+')">+</button><b>ready on every account</b><span>counts orange boxes and red boxes already on the board</span></div>';
+  h+='<table class="sp-t"><tr><th></th><th>Phone</th><th>Status</th><th>Accounts</th><th>Stock now</th><th>Red now</th><th>To add</th></tr>';
+  P.phones.forEach(function(o){ if(o.off) return;
+    var stock=o.lo===null?'—':(o.lo===o.hi?String(o.lo):(o.lo+'–'+o.hi));
+    h+='<tr class="'+(o.inc?'':'off')+'"><td><input type="checkbox"'+(o.inc?' checked':'')+' onchange="spSet(\'inc\',\''+jsq(o.ph)+'\',this.checked)" title="'+(o.inc?'In today\'s plan — untick to leave this phone out':'Left out — tick to give this phone a target anyway')+'"></td><td><b>P'+esc(o.ph)+'</b></td><td><span class="stl '+esc(o.st)+'">'+esc(stName(o.st))+'</span>'+(o.st!=='connected'&&o.age?'<small> '+esc(o.age)+'</small>':'')+(o.st!=='connected'&&o.reason?'<small> · '+esc(o.reason)+'</small>':'')+'</td><td>'+o.acc+(o.noBox?'<small> · '+o.noBox+' with no boxes yet</small>':'')+'</td><td>'+stock+'<small> per account</small></td><td>'+o.red+'</td><td>'+(o.inc?(o.add?'<b class="add">+'+o.add+'</b>':'<small>0 · enough</small>'):'<small>left out'+(o.add?' (would be +'+o.add+')':'')+'</small>')+(o.capped?'<small> · '+o.capped+' more would not fit (15 boxes max)</small>':'')+'</td></tr>';
+  });
+  h+='</table>';
+  var offL=P.phones.filter(function(o){ return o.off; }); if(offL.length) h+='<div class="sp-note">'+offL.length+' phone'+(offL.length===1?' is':'s are')+' off and left out: P'+esc(offL.map(function(o){ return o.ph; }).join(', P'))+'. They get a target again once they are connected.</div>';
+  h+='<div class="sp-sum"><b>+'+P.totalAdd+'</b> red box'+(P.totalAdd===1?'':'es')+' on '+P.nPh+' phone'+(P.nPh===1?'':'s')+' · '+P.totalRed+' already red there · <b>'+(P.totalAdd+P.totalRed)+'</b> to source in all</div>';
+  h+='<div class="sp-h">Who sources them</div>';
+  if(!P.team.length) h+='<div class="sp-note">Nobody is on the sourcing team yet. Add your sourcers in Settings → Team (pick the person and tick them active), then open this again. For now Apply only adds the red boxes.</div>';
+  else {
+    P.team.forEach(function(t){ h+='<div class="sp-va">'+face(t.eid, t.name, '', 'av2', 'width:30px;height:30px;font-size:10px')+'<div class="nm"><b>'+esc(natName(t.name))+'</b><small>'+(t.share>0?(t.phones.length?'P'+esc(t.phones.join(', P'))+' · '+t.sum+' box'+(t.sum===1?'':'es'):'no phone needed'):'not sourcing today')+'</small></div><div class="seg">'+[100,75,50,0].map(function(v){ return '<button class="'+(t.share===v?'on':'')+'" onclick="spSet(\'share\',\''+jsq(t.id)+'\','+v+')">'+(v?v+'%':'Off')+'</button>'; }).join('')+'</div></div>'; });
+    h+='<label class="sp-chk"><input type="checkbox"'+(SP.alloc!==false?' checked':'')+' onchange="spSet(\'alloc\',this.checked)"> Give each sourcer these phones (this replaces their current phone list)</label>';
+    h+='<div class="sp-note">Missing someone? Add them in Settings → Team, then open this again.</div>';
+  }
+  var doAl=SP.alloc!==false && P.team.some(function(t){ return t.share>0; });
+  h+='</div><div class="md-f"><button class="btn sec" onclick="closeModal(false)"'+(SP.busy?' disabled':'')+'>Cancel</button><button class="btn pri" onclick="spApply()"'+((SP.busy||(!P.totalAdd&&!doAl))?' disabled':'')+'>'+(SP.busy?'Working…':('Apply'+(P.totalAdd?' · add '+P.totalAdd+' red box'+(P.totalAdd===1?'':'es'):'')+(doAl?(P.totalAdd?' and':' ·')+' assign the phones':'')))+'</button></div>';
+  m.innerHTML=h; m.scrollTop=sc;
+}
+async function spApply(){
+  if(SP.busy || !isLead()) return; var P=spCompute(), adds=[]; P.phones.forEach(function(o){ if(o.inc) adds=adds.concat(o.adds); });
+  var doAl=SP.alloc!==false && P.team.some(function(t){ return t.share>0; });
+  if(!adds.length && !doAl){ toast('Nothing to change'); return; }
+  SP.busy=true; spRender();
+  var chunks=[], cur=[]; adds.forEach(function(x){ var mx=0, has=false; String(x.r.nums||'').split(',').forEach(function(v){ var q=parseInt(v,10); if(!isNaN(q)){ has=true; if(q>mx) mx=q; } });
+    var mine=[]; for(var j=0;j<x.add;j++) mine.push({ kind:'src', phone:x.a.phone, user:x.a.user, acct:x.a.acct, handle:x.a.handle, index:x.n+j, state:1, num:(has?mx+1+j:x.n+j+1), admin:1 });
+    if(cur.length && cur.length+mine.length>40){ chunks.push(cur); cur=[]; } cur=cur.concat(mine); x.items=mine; });
+  if(cur.length) chunks.push(cur);
+  var added=0, failed=0;
+  for(var i=0;i<chunks.length;i++){
+    toast('Adding red boxes… part '+(i+1)+' of '+chunks.length);
+    try{ var r=await apiPost({ action:'cells_batch', items:chunks[i] }); if(r && (r.ok || r.applied!==undefined)){ added+=chunks[i].length;
+        chunks[i].forEach(function(it){ var row=sourceMap()[[it.phone,it.user,it.acct,it.handle].join('|')]; if(row){ row.cells=setCellAt(row.cells, it.index, '1'); row.nums=gdSet(row.nums, it.index, String(it.num)); row.gdates=gdSet(row.gdates, it.index, ''); } }); }
+      else failed+=chunks[i].length; }catch(e){ failed+=chunks[i].length; }
+  }
+  var alN=0, alFail=0;
+  if(doAl){ for(var k=0;k<P.team.length;k++){ var t=P.team[k], list=(t.share>0?t.phones:[]).join(', '); toast('Assigning phones… '+(k+1)+' of '+P.team.length);
+      try{ var r2=await apiPost({ action:'sourcer_set', id:t.id, phones:list }); if(r2&&r2.ok){ alN++; var srow=(STATE.sourcers||[]).filter(function(x){ return String(x.id)===String(t.id); })[0]; if(srow) srow.phones=list; } else alFail++; }catch(e){ alFail++; } } }
+  SP.busy=false; closeModal(false);
+  toast((added?'Added '+added+' red box'+(added===1?'':'es'):'No boxes added')+(doAl?' · phones assigned to '+alN+' sourcer'+(alN===1?'':'s'):'')+((failed||alFail)?' · '+(failed?failed+' boxes ':'')+(alFail?alFail+' assignment'+(alFail===1?'':'s')+' ':'')+'did not save — open the plan again to finish':''));
+  loadState(true);
+}
 function vPromos(){
   var lead=isLead(), prog=postProgress(lead?null:myPostPhones()), aud=(STATE.audios||[]).slice();
   var live=aud.filter(function(a){ return String(a.status||'').toLowerCase()!=='done'; }), done=aud.filter(function(a){ return String(a.status||'').toLowerCase()==='done'; });
@@ -1157,6 +1261,13 @@ function phoneRow(p, poster){
     (poster?'<span class="who" title="Poster">'+esc(poster)+'</span>':(poster===null?'':'<span class="who none">no poster</span>'))+
     (isLead()?'<button class="km" onclick="event.stopPropagation();phoneMenu(\''+jsq(p.phone)+'\',this)" title="More">'+IC.dots+'</button>':'')+'</div>';
 }
+/* phones that are off: one quiet line, each a button to bring it back */
+function phoneOffLine(list){ var off=(list||[]).filter(function(p){ return isDown(p.phone); }); if(!off.length) return '';
+  return '<div class="ph-offs"><span>Off</span>'+off.map(function(p){ var st=phoneStatus(p.phone); return '<button class="phoff" onclick="event.stopPropagation();phoneBack(\''+jsq(p.phone)+'\')" title="Phone '+esc(p.phone)+' — '+esc(downReason(p.phone))+'. Tap when it is connected again.">P'+esc(p.phone)+(st==='hold'?' · hold':'')+'</button>'; }).join('')+'</div>'; }
+async function phoneBack(ph){ var st=phoneStatus(ph);
+  if(st==='hold' && !isLead()){ toast('Phone '+ph+' is on hold — a lead takes it off hold.'); return; }
+  if(!(await confirmBox('Is Phone '+ph+' connected again?', 'It goes back on the posting and sourcing boards and into today\'s targets.', 'Yes, it is connected'))) return;
+  await setPhone(ph, 'connected'); }
 function phoneCard(p){
   var st=phoneStatus(p.phone), lbl=PH_ST.filter(function(x){ return x[0]===st; })[0][1];
   return '<div class="ph '+st+'" onclick="cyclePhone(\''+jsq(p.phone)+'\')" title="Tap: Connected → Disconnected → Issue"><span class="st"></span><b>Phone '+esc(p.phone)+'</b><small>'+esc(lbl)+(p.computer?' · '+esc(p.computer):'')+(p.updated_by?' · '+esc(firstName(p.updated_by)):'')+'</small>'+
@@ -1200,7 +1311,7 @@ function vDelivery(){
     // in-play phones first, out-of-play phones dimmed at the bottom (still tappable — this is where a phone gets reconnected)
     var L=byComp[c].slice().sort(function(a,b){ return (isDown(a.phone)?1:0)-(isDown(b.phone)?1:0) || fnum(a.phone)-fnum(b.phone); });
     var dn=L.filter(function(p){ return isDown(p.phone); }).length, is2=L.filter(function(p){ return phoneStatus(p.phone)==='issue'; }).length, up=L.length-dn, dead=dn===L.length&&L.length;
-    h+='<div class="comp'+(dead?' dead':'')+'"><div class="comp-h"><b>'+esc(/^\d+$/.test(c)?'Computer '+c:c)+'</b><span class="chip" style="background:'+(dead?'rgba(255,77,109,.16)':'var(--s3)')+';color:'+(dead?'#ff8fa3':'var(--ink2)')+'">'+up+'/'+L.length+' in play</span>'+(is2?'<span class="chip" style="background:rgba(251,191,36,.14);color:#fde68a">'+is2+' issue'+(is2===1?'':'s')+'</span>':'')+'<div class="pb"><i style="width:'+(L.length?Math.round(up/L.length*100):0)+'%'+(dead?';background:var(--red)':'')+'"></i></div></div><div class="ph-list">'+L.map(function(p){ return phoneRow(p, posterBy[String(p.phone)]); }).join('')+'</div></div>';
+    h+='<div class="comp'+(dead?' dead':'')+'"><div class="comp-h"><b>'+esc(/^\d+$/.test(c)?'Computer '+c:c)+'</b><span class="chip" style="background:'+(dead?'rgba(255,77,109,.16)':'var(--s3)')+';color:'+(dead?'#ff8fa3':'var(--ink2)')+'">'+up+'/'+L.length+' in play</span>'+(is2?'<span class="chip" style="background:rgba(251,191,36,.14);color:#fde68a">'+is2+' issue'+(is2===1?'':'s')+'</span>':'')+'<div class="pb"><i style="width:'+(L.length?Math.round(up/L.length*100):0)+'%'+(dead?';background:var(--red)':'')+'"></i></div></div><div class="ph-list">'+L.filter(function(p){ return !isDown(p.phone); }).map(function(p){ return phoneRow(p, posterBy[String(p.phone)]); }).join('')+phoneOffLine(L)+'</div></div>';
   });
   h+='</div>';
   h+='<div class="sec-h"><b>'+(lead?'Posting today':'My posting today')+'</b><span>press the box when an account\'s 4 posts are out · it uses the lowest ready content number</span><hr></div>';
@@ -1218,19 +1329,21 @@ function vDelivery(){
   // board
   h+='<div class="sec-h"><b>Posting board</b><span>type Post 1–4, then press the box</span><hr></div>';
   h+=stepStrip('post');
-  h+='<div class="tbar"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><input id="pf-q" placeholder="Search handle…" value="'+esc(PF.q)+'" oninput="PF.q=this.value;renderView()">'+(PF.q?'<button class="clr" onclick="PF.q=\'\';renderView()">×</button>':'<span class="kb">/</span>')+'</div><div class="chips">'+[['all','All'],['todo','Not yet'],['done','Posted'],['hold','On hold']].map(function(x){ return '<button class="chip'+(PF.st===x[0]?' sel':'')+'" onclick="PF.st=\''+x[0]+'\';renderView()">'+x[1]+'</button>'; }).join('')+'</div></div>';
+  h+='<div class="tbar"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><input id="pf-q" placeholder="Search handle…" value="'+esc(PF.q)+'" oninput="PF.q=this.value;renderView()">'+(PF.q?'<button class="clr" onclick="PF.q=\'\';renderView()">×</button>':'<span class="kb">/</span>')+'</div><div class="chips">'+[['all','All'],['todo','Not yet'],['done','Posted']].map(function(x){ return '<button class="chip'+(PF.st===x[0]?' sel':'')+'" onclick="PF.st=\''+x[0]+'\';renderView()">'+x[1]+'</button>'; }).join('')+'</div></div>';
   var accts=(STATE.accounts||[]).filter(function(a){ return !set || set[String(a.phone)]; }).sort(sortAcc);
   var q=PF.q.trim().toLowerCase(); if(q) accts=accts.filter(function(a){ return String(a.handle).toLowerCase().indexOf(q)>=0; });
   var byPhone={}; accts.forEach(function(a){ (byPhone[a.phone]=byPhone[a.phone]||[]).push(a); });
   var phs=Object.keys(byPhone).sort(function(a,b){ return fnum(a)-fnum(b); });
   if(!phs.length) return h+'<div class="card empty">'+(set&&!Object.keys(set).length?'No phones assigned to you yet.':'No accounts match.')+'</div>';
   // out-of-play phones are hidden by default — they are out of today's target anyway (Jeth, Oct 5); "On hold" chip or the link shows them
-  var hidP=(PF.st==='all'&&!PF.down)?phs.filter(function(p){ return isDown(p); }):[];
+  /* Dec 11 (Jeth): "whenever the phone is disconnected, it should not show … for sourcing and posting. But when it came back connected,
+     then it will show up again." A phone that is off (disconnected / on hold) is never on these boards — one line says which ones. */
+  if(PF.st==='hold') PF.st='all';
+  var hidP=phs.filter(function(p){ return isDown(p); });
   if(hidP.length) h+=hiddenNote(hidP,'PF');
-  else if(PF.down && PF.st==='all' && phs.some(function(p){ return isDown(p); })) h+='<div class="hidnote">Showing out-of-play phones too · <a onclick="PF.down=false;renderView()">hide them</a></div>';
   phs.forEach(function(ph){
     var list=byPhone[ph], dn=isDown(ph), st=phoneStatus(ph);
-    if(PF.st==='hold' && !dn) return; if((PF.st==='todo'||PF.st==='done') && dn) return; if(PF.st==='all' && dn && !PF.down) return;
+    if(dn) return;
     var act=list.filter(isActiveAcct), off=list.filter(function(a){ return !isActiveAcct(a) && !isParked(a); }).length, done=act.filter(function(a){ var r=map[keyOf(a)]; return r&&cellAt(r.cells,0)==='2'; }).length, pct=act.length?Math.round(done/act.length*100):0;
     // not-active accounts (logged out, suspended…) are not posted — they live on Fleet, where their status gets fixed (Jeth, Oct 5)
     var rows=act.filter(function(a){ var r=map[keyOf(a)], d=!!(r&&cellAt(r.cells,0)==='2'); if(PF.st==='todo') return !d; if(PF.st==='done') return d; return true; });
@@ -1241,7 +1354,7 @@ function vDelivery(){
   });
   return h;
 }
-function hiddenNote(list, f){ return '<div class="hidnote">'+IC.phone+'<span>'+list.length+' phone'+(list.length===1?'':'s')+' out of play hidden — '+esc(list.map(function(p){ return 'P'+p+' ('+downReason(p).split(' — ')[0].toLowerCase()+')'; }).join(', '))+'</span><a onclick="'+f+'.down=true;renderView()">show</a></div>'; }
+function hiddenNote(list, f){ return '<div class="hidnote">'+IC.phone+'<span>'+list.length+' phone'+(list.length===1?' is':'s are')+' off and not shown — '+esc(list.map(function(p){ return 'P'+p+' ('+downReason(p).split(' — ')[0].toLowerCase()+')'; }).join(', '))+' · back here as soon as '+(list.length===1?'it is':'they are')+' connected again</span></div>'; }
 function jumpTo(k){ var el=document.querySelector('[data-k="'+CSS.escape(k)+'"]'); if(el){ var g=el.closest('.grp'); if(g) g.classList.add('open'); el.scrollIntoView({ behavior:'smooth', block:'center' }); el.classList.add('nxt'); } }
 
 /* ── posting rows + sourcing (shared logic) ── */
@@ -1362,12 +1475,12 @@ async function autoAssignPosting(){
 function vSourcing(){
   // a VA sees only the phones on their SOURCING roster (Jeth, Oct 5)
   var lead=isLead(), all=lead&&SF.scope!=='mine', set=all?null:mySrcPhones(), map=sourceMap(), sp=srcProgress(set);
-  var h=linkBanner()+wtBar('Sourcing')+topBar('Sourcing <em>pipeline</em>', 'Red = to source today · orange = sourced, ready to post · green = posted. '+(lead?'Click a box to change it, + adds the next number, right-click renumbers.':'Click a red box when that content is sourced.'), lead?scopeSeg(SF)+'<button class="btn sm pri" onclick="addTargetsAll()" title="One red box for every account on the phones in play that have none left">Add today\'s targets</button><button class="btn sm sec" onclick="autoAssignSrc()">Auto-assign phones</button><button class="btn sm sec" onclick="recordDay()">Record day</button>':'');
+  var h=linkBanner()+wtBar('Sourcing')+topBar('Sourcing <em>pipeline</em>', 'Red = to source today · orange = sourced, ready to post · green = posted. '+(lead?'Click a box to change it, + adds the next number, right-click renumbers.':'Click a red box when that content is sourced.'), lead?scopeSeg(SF)+'<button class="btn sm pri" onclick="spOpen()" title="Work out today\'s red boxes from a minimum stock per account, then split the phones between the sourcers">Plan today\'s targets</button><button class="btn sm sec" onclick="recordDay()">Record day</button>':'');
   if(!all){ var myPh=(STATE.phones||[]).filter(function(p){ return set[String(p.phone)]; }).sort(function(a,b){ return fnum(a.phone)-fnum(b.phone); });
     if(!myPh.length) h+='<div class="banner warn">'+IC.phone+'<div><b>No phones assigned to you on the sourcing roster.</b> '+(lead?'Pick a person and phones in Settings → Team.':'Ask your lead to put you on the sourcing roster (Settings → Team).')+'</div></div>';
-    else h+='<div class="comp" style="margin-bottom:14px"><div class="comp-h"><b>My phones</b><span class="chip">'+myPh.filter(function(p){ return !isDown(p.phone); }).length+'/'+myPh.length+' in play</span><span class="muted" style="font-size:11px;font-weight:700">tap a phone to set its status</span></div><div class="ph-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px">'+myPh.map(function(p){ return phoneRow(p, null); }).join('')+'</div></div>';
+    else h+='<div class="comp" style="margin-bottom:14px"><div class="comp-h"><b>My phones</b><span class="chip">'+myPh.filter(function(p){ return !isDown(p.phone); }).length+'/'+myPh.length+' in play</span><span class="muted" style="font-size:11px;font-weight:700">tap a phone to set its status</span></div><div class="ph-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px">'+myPh.filter(function(p){ return !isDown(p.phone); }).map(function(p){ return phoneRow(p, null); }).join('')+phoneOffLine(myPh)+'</div></div>';
   }
-  h+='<div class="kpis">'+kpi('To source today',sp.red,'red boxes left'+(sp.offRed?' · '+sp.offRed+' more on phones that are off':''),'var(--mag2)')+kpi('Sourced today',sp.today,'of '+sp.target+' for today','var(--amb)')+kpi('Ready to post',sp.orange,'orange · stock for the posters','var(--cy)')+kpi('Today done',sp.pct+'%',sp.target?'':'no red boxes yet — a lead adds today\'s targets',sp.pct>=100?'var(--lime)':(sp.pct>=50?'var(--amb)':'var(--mag2)'))+'</div>';
+  h+='<div class="kpis">'+kpi('To source today',sp.red,'red boxes left'+(sp.offRed?' · '+sp.offRed+' more on phones that are off':''),'var(--mag2)')+kpi('Sourced today',sp.today,'of '+sp.target+' for today','var(--amb)')+kpi('Ready to post',sp.orange,'orange · stock for the posters','var(--cy)')+kpi('Today done',sp.pct+'%',sp.target?'':'no red boxes yet — a lead plans today\'s targets',sp.pct>=100?'var(--lime)':(sp.pct>=50?'var(--amb)':'var(--mag2)'))+'</div>';
   h+=stepStrip('src');
   h+='<div class="tbar"><div class="search'+(SF.q?' has':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><input id="sf-q" placeholder="Search handle…" value="'+esc(SF.q)+'" oninput="SF.q=this.value;renderView()">'+(SF.q?'<button class="clr" onclick="SF.q=\'\';renderView()">×</button>':'<span class="kb">/</span>')+'</div>'+
     '<div class="chips">'+[['all','All'],['red','To source'],['queued','Ready to post']].map(function(x){ return '<button class="chip'+(SF.st===x[0]?' sel':'')+'" onclick="SF.st=\''+x[0]+'\';renderView()">'+x[1]+'</button>'; }).join('')+'<button class="chip'+(SF.full?' sel':'')+'" title="Older boxes are folded away so the red ones are easy to see" onclick="SF.full=!SF.full;renderView()">'+(SF.full?'Fold old boxes':'Show all boxes')+'</button></div>'+
@@ -1380,11 +1493,10 @@ function vSourcing(){
   var byPhone={}; accts.forEach(function(a){ (byPhone[a.phone]=byPhone[a.phone]||[]).push(a); });
   var phones=Object.keys(byPhone).sort(function(a,b){ return fnum(a)-fnum(b); });
   if(!phones.length) return h+'<div class="card empty">'+(set&&!Object.keys(set).length?'No phones assigned to you yet — ask your lead.':'No accounts match.')+'</div>';
-  var hidS=SF.down?[]:phones.filter(function(p){ return isDown(p); });
+  var hidS=phones.filter(function(p){ return isDown(p); });
   if(hidS.length) h+=hiddenNote(hidS,'SF');
-  else if(SF.down && phones.some(function(p){ return isDown(p); })) h+='<div class="hidnote">Showing out-of-play phones too · <a onclick="SF.down=false;renderView()">hide them</a></div>';
   phones.forEach(function(ph){
-    if(isDown(ph) && !SF.down) return;
+    if(isDown(ph)) return;
     var list=byPhone[ph], red=0, tod=0; list.forEach(function(a){ var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r); red+=countAt(r.cells,n,1); tod+=countTodaySrc(r); });
     var tgt=red+tod, pct=tgt?Math.round(tod/tgt*100):0, st=phoneStatus(ph);
     h+='<div class="card grp'+(OPEN.src[ph]!==false?' open':'')+'"><div class="gh" onclick="OPEN.src[\''+jsq(ph)+'\']=(OPEN.src[\''+jsq(ph)+'\']===false);renderView()">'+IC.chev.replace('<svg','<svg class="caret"')+'<b>Phone '+esc(ph)+'</b><span class="stl '+st+'">'+esc(PH_ST.filter(function(x){ return x[0]===st; })[0][1])+'</span><div class="pb"><i style="width:'+pct+'%"></i></div><span class="n">'+tod+'/'+tgt+' today · '+red+' red</span>'+(offBy[ph]?'<span class="offn" title="Logged out, suspended or otherwise not active — fix them on Fleet">'+offBy[ph]+' not active → <a onclick="event.stopPropagation();go(\'fleet\')">Fleet</a></span>':'')+
@@ -1678,7 +1790,7 @@ async function runEOD(){
 /* ── modal plumbing ── */
 var _mResolve=null;
 function openModal(html){ var m=$('modal'); m.innerHTML=html; m.classList.add('on'); $('scrim').classList.add('on'); var f=m.querySelector('input:not([type=checkbox]),select,textarea'); if(f) setTimeout(function(){ try{ f.focus(); }catch(e){} },60); }
-function closeModal(v){ $('modal').classList.remove('on'); $('scrim').classList.remove('on'); if(_mResolve){ var r=_mResolve; _mResolve=null; r(v); } }
+function closeModal(v){ $('modal').classList.remove('on'); $('modal').classList.remove('wide'); $('scrim').classList.remove('on'); if(_mResolve){ var r=_mResolve; _mResolve=null; r(v); } }
 function closeAll(){ closeModal(false); closeMenus(); }
 document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeAll(); if(e.key==='/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){ var q=$('pf-q')||$('sf-q')||$('af-q'); if(q){ e.preventDefault(); q.focus(); } } });
 function confirmBox(title, body, okLbl, danger){ return new Promise(function(res){ _mResolve=res; openModal('<div class="md-h"><h3>'+esc(title)+'</h3>'+(body?'<p>'+body+'</p>':'')+'</div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Cancel</button><button class="btn '+(danger?'dark':'pri')+'" onclick="closeModal(true)">'+esc(okLbl||'Confirm')+'</button></div>'); }); }
