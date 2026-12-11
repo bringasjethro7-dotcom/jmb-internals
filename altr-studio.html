@@ -596,7 +596,7 @@ function apiPost(obj){
   PENDING++; LAST_ACT=Date.now(); try{ if(!/^(altr_tool_time|altr_work_log|altr_presence|altr_presence_list|altr_day_close)$/.test(String(obj&&obj.action||''))) ACT.work=Date.now(); }catch(_w){}   // Oct 13: background syncs never keep the work timer alive
   obj=Object.assign({}, obj, { by: obj.by||myName(), by_id: obj.by_id||myId() });   // every write says who, by ID — the backend checks the role
   return fetch(ALTR_URL, { method:'POST', body:JSON.stringify(obj) }).then(function(r){ return r.json(); })
-    .finally(function(){ _cache={}; PENDING=Math.max(0,PENDING-1); LAST_ACT=Date.now(); });
+    .finally(function(){ _cache={}; PENDING=Math.max(0,PENDING-1); LAST_ACT=Date.now(); try{ if(PO_ACTS.test(String(obj&&obj.action||''))) poSched(20000); }catch(_p){} });
 }
 /* box writes: collapse fast clicks into one call */
 var _cellQ=[], _cellT=null, _lastCellEdit=0;
@@ -710,6 +710,7 @@ async function loadState(quiet){
     STATE=d; BE_VER=d.version||BE_VER; STATE_AT=Date.now();
     try{ sessionStorage.setItem('altr2_state', JSON.stringify({ t:Date.now(), d:d })); }catch(e){}
     if(same) liveStamp(); else { renderView(); paintTop(); }
+    try{ poFirst(); }catch(_pf){}
   }catch(e){ if(!STATE) $('view').innerHTML='<div class="card empty">Server is busy — retrying… <a href="#" onclick="loadState();return false;" style="color:var(--ot)">Retry now</a></div>'; else toast('Refresh failed — showing the last board. Retrying…'); setTimeout(function(){ loadState(true); }, 20000); }
   finally{ _stLoading=false; }
 }
@@ -950,6 +951,41 @@ function vGuide(){
   if(lead) h+='<div class="card"><h4>For leads — every day</h4><ol><li><b>Delivery:</b> make sure every phone shows its real status, so the targets are right.</li><li><b>Sourcing → Add today\'s targets:</b> one press gives every account on the phones in play one red box. Phones that still have red boxes, and phones that are off, are left alone.</li><li><b>Promotions → Today, live:</b> accounts posted, posts logged, content sourced, each phone, and who is working — all from the boxes.</li><li><b>Count check</b> when the alarm rings: enter the reels count and the US trending position for each live audio.</li><li><b>End of day…</b> on Promotions writes the client report and clears the posted boxes.</li></ol></div>';
   h+='</div>';
   return h;
+}
+/* ══ Dec 11 — COMPLETION ON THE ADMIN CONSOLE, LIVE (Jeth: "one VA already marked as done for some of his accounts under the posting,
+   but on his completion rate it shows only 0% … I need to check their completion rate before they do their EOD") ══
+   The admin console's "Individual progress" reads the portal's ProjectOutputs. For ALTR those rows were written only by the backend's
+   pushDailyOutputs trigger, which was running about once a day — so the console showed the morning's numbers (5/67, 0/48) all day.
+   Now the Studio itself sends the numbers, about 20 s after anyone presses a box or changes a phone, and once when the Studio opens.
+   Same formula as the backend (postPerPoster_ / srcPerSourcer_): each person's ROSTER phones → posting = green boxes ÷ active accounts
+   on phones in play; sourcing = sourced today ÷ (red + sourced today). po_batch is an absolute upsert, so sending twice is harmless. */
+var PO={ sig:'', at:0, t:null }, PO_ACTS=/^(post_tick|cells_batch|phone_status|phone_cycle|src_set_account|sourcer_set|poster_set|account_status|account_edit|account_del|add_account|add_phone)$/;
+function poItems(){
+  var items=[], pm=postingMap(), sm=sourceMap(), pp={}, sp={}, day=srcToday();
+  (STATE.accounts||[]).forEach(function(a){
+    if(!isActiveAcct(a)) return; var ph=String(a.phone);
+    var q=sp[ph]||(sp[ph]={ red:0, src:0 }), r=sm[keyOf(a)];
+    if(r){ var c=String(r.cells||''), gd=String(r.gdates||'').split(','); for(var i=0;i<c.length;i++){ var ch=c.charAt(i); if(ch==='1') q.red++; if((ch==='2'||ch==='3') && (gd[i]||'')===day) q.src++; } }
+    if(isDown(ph)) return;
+    var o=pp[ph]||(pp[ph]={ acc:0, posted:0 }); o.acc++; var pr=pm[keyOf(a)]; if(pr && cellAt(pr.cells,0)==='2') o.posted++;
+  });
+  var split=function(x){ return String(x||'').split(',').map(function(y){ return y.trim(); }).filter(Boolean); };
+  var c1={}; (STATE.posters||[]).forEach(function(x){ var acc=0, posted=0; split(x.phones).forEach(function(ph){ if(c1[ph]) return; c1[ph]=1; var o=pp[ph]; if(o){ acc+=o.acc; posted+=o.posted; } });
+    var who=String(x.eid||'').trim()||String(x.name||'').trim(); if(!who || (posted<=0 && acc<=0)) return; items.push({ emp:who, task:'Vysor IG Posting', target:acc, done:posted }); });
+  var c2={}; if(day===DATE) (STATE.sourcers||[]).forEach(function(x){ var red=0, src=0; split(x.phones).forEach(function(ph){ if(c2[ph]) return; c2[ph]=1; var q=sp[ph]; if(q){ red+=q.red; src+=q.src; } });
+    var who=String(x.eid||'').trim(); if(!who || (src<=0 && red<=0)) return; items.push({ emp:who, task:'Content Sourcing', target:red+src, done:src }); });
+  return items;
+}
+function poSched(ms){ if(PO.t) clearTimeout(PO.t); PO.t=setTimeout(function(){ PO.t=null; poPush(); }, ms||20000); }
+function poFirst(){ if(PO.first||!USER||!STATE) return; PO.first=1; try{ var k='altr_po_first', v=parseInt(sessionStorage.getItem(k)||'0',10); if(Date.now()-v<10*60*1000) return; sessionStorage.setItem(k, String(Date.now())); }catch(e){} poSched(15000+Math.round(Math.random()*30000)); }
+async function poPush(){
+  if(!STATE || !USER || DATE!==phtToday() || String(STATE.date||DATE)!==DATE) return;
+  if(PENDING>0 || cellsBusy()){ poSched(8000); return; }                              // let the box saves land first
+  var items; try{ items=poItems(); }catch(e){ return; } if(!items.length) return;
+  var sig=DATE+'|'+JSON.stringify(items); if(sig===PO.sig) return;                   // nothing new since my last send
+  var wait=60000-(Date.now()-PO.at); if(wait>0){ poSched(wait+500); return; }         // at most one send a minute from this browser
+  PO.at=Date.now();
+  try{ var r=await fetch(PORTAL_URL+'?action=po_batch&project=ALTR&date='+encodeURIComponent(DATE)+'&items='+encodeURIComponent(JSON.stringify(items))+'&_='+Date.now()); var d=await r.json(); if(d&&d.ok) PO.sig=sig; }catch(e){}
 }
 function vPromos(){
   var lead=isLead(), prog=postProgress(lead?null:myPostPhones()), aud=(STATE.audios||[]).slice();
