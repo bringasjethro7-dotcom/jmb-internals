@@ -783,6 +783,9 @@ function sourceMap(){ var m={}; (STATE.sourcelog||[]).forEach(function(r){ m[key
 function phoneOf(ph){ ph=String(ph); return (STATE.phones||[]).filter(function(p){ return String(p.phone)===ph; })[0]||null; }
 function phoneStatus(ph){ var p=phoneOf(ph); var s=String(p&&p.status||'disconnected').toLowerCase(); return PH_ST.some(function(x){ return x[0]===s; })?s:'disconnected'; }
 function isDown(ph){ var s=phoneStatus(ph); return s==='disconnected'||s==='hold'; }           // out of every target
+/* Dec 12 (Jeth): "For Sourcing don't hide the disconnected phones — sometimes phones get disconnected on the posting team but the sourcing
+   team still works on those accounts." A disconnected phone is off for POSTING only; for sourcing just a phone on hold is out. */
+function isSrcDown(ph){ return phoneStatus(ph)==='hold'; }
 function downReason(ph){ var p=phoneOf(ph); var s=phoneStatus(ph); return s==='hold'?('On hold'+(p&&p.reason?' — '+p.reason:'')):(s==='disconnected'?'Disconnected':''); }
 function isActiveAcct(a){ return !a.status || String(a.status).toLowerCase()==='active'; }
 function isParked(a){ return String(a&&a.status||'').toLowerCase()==='not_running'; }   // Dec 10: parked = not on the running list. Not a problem to fix, so it is not counted as "not active".
@@ -842,7 +845,7 @@ function srcProgress(phoneSet){
     if(phoneSet && !phoneSet[String(a.phone)]) return;
     if(!isActiveAcct(a)) return;   // a logged-out / suspended account is not in anyone's sourcing target
     var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r); if(!n) return;
-    if(isDown(a.phone)){ offRed+=countAt(r.cells,n,1); today+=countTodaySrc(r); return; }   // Dec 11: a phone that is off is out of today's target — the same phones the board below hides (work already done on it today still counts)
+    if(isSrcDown(a.phone)){ offRed+=countAt(r.cells,n,1); today+=countTodaySrc(r); return; }   // Dec 11: a phone that is off is out of today's target — the same phones the board below hides (work already done on it today still counts)
     accts++;
     red+=countAt(r.cells,n,1); orange+=countAt(r.cells,n,2); green+=countAt(r.cells,n,3); today+=countTodaySrc(r);
   });
@@ -965,7 +968,7 @@ function stepStrip(kind){
 async function addTargetsAll(){
   if(!isLead()) return;
   var map=sourceMap(), per={};
-  (STATE.accounts||[]).forEach(function(a){ if(!isActiveAcct(a) || isDown(a.phone)) return; var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r); if(!n) return; var o=per[a.phone]=per[a.phone]||{ acc:0, red:0 }; o.acc++; o.red+=countAt(r.cells,n,1); });
+  (STATE.accounts||[]).forEach(function(a){ if(!isActiveAcct(a) || isSrcDown(a.phone)) return; var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r); if(!n) return; var o=per[a.phone]=per[a.phone]||{ acc:0, red:0 }; o.acc++; o.red+=countAt(r.cells,n,1); });
   var byNum=function(a,b){ return fnum(a)-fnum(b); };
   var todo=Object.keys(per).filter(function(ph){ return per[ph].red===0; }).sort(byNum), skip=Object.keys(per).filter(function(ph){ return per[ph].red>0; }).sort(byNum);
   if(!todo.length){ toast(skip.length?'Every phone in play still has red boxes to source — nothing to add.':'No phones in play with accounts on the board.'); return; }
@@ -1689,9 +1692,9 @@ function vSourcing(){
   var h=linkBanner()+wtBar('Sourcing')+topBar('Sourcing <em>pipeline</em>', 'Red = to source today · orange = sourced, ready to post · green = posted. '+(lead?'Click a box to change it, + adds the next number, right-click renumbers.':'Click a red box when that content is sourced.'), lead?scopeSeg(SF)+'<button class="btn sm pri" onclick="spOpen()" title="Work out today\'s red boxes from a minimum stock per account, then split the phones between the sourcers">Plan today\'s targets</button><button class="btn sm sec" onclick="recordDay()">Record day</button>':'');
   if(!all){ var myPh=(STATE.phones||[]).filter(function(p){ return set[String(p.phone)]; }).sort(function(a,b){ return fnum(a.phone)-fnum(b.phone); });
     if(!myPh.length) h+='<div class="banner warn">'+IC.phone+'<div><b>No phones assigned to you on the sourcing roster.</b> '+(lead?'Pick a person and phones in Settings → Team.':'Ask your lead to put you on the sourcing roster (Settings → Team).')+'</div></div>';
-    else h+='<div class="comp" style="margin-bottom:14px"><div class="comp-h"><b>My phones</b><span class="chip">'+myPh.filter(function(p){ return !isDown(p.phone); }).length+'/'+myPh.length+' in play</span><span class="muted" style="font-size:11px;font-weight:700">tap a phone to set its status</span></div><div class="ph-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px">'+myPh.filter(function(p){ return !isDown(p.phone); }).map(function(p){ return phoneRow(p, null); }).join('')+phoneOffLine(myPh)+'</div></div>';
+    else h+='<div class="comp" style="margin-bottom:14px"><div class="comp-h"><b>My phones</b><span class="chip">'+myPh.filter(function(p){ return !isSrcDown(p.phone); }).length+'/'+myPh.length+' in play</span><span class="muted" style="font-size:11px;font-weight:700">tap a phone to set its status</span></div><div class="ph-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px">'+myPh.filter(function(p){ return !isDown(p.phone); }).map(function(p){ return phoneRow(p, null); }).join('')+phoneOffLine(myPh)+'</div></div>';
   }
-  h+='<div class="kpis">'+kpi('To source today',sp.red,'red boxes left'+(sp.offRed?' · '+sp.offRed+' more on phones that are off':''),'var(--mag2)')+kpi('Sourced today',sp.today,'of '+sp.target+' for today','var(--amb)')+kpi('Ready to post',sp.orange,'orange · stock for the posters','var(--cy)')+kpi('Today done',sp.pct+'%',sp.target?'':'no red boxes yet — a lead plans today\'s targets',sp.pct>=100?'var(--lime)':(sp.pct>=50?'var(--amb)':'var(--mag2)'))+'</div>';
+  h+='<div class="kpis">'+kpi('To source today',sp.red,'red boxes left'+(sp.offRed?' · '+sp.offRed+' more on phones on hold':''),'var(--mag2)')+kpi('Sourced today',sp.today,'of '+sp.target+' for today','var(--amb)')+kpi('Ready to post',sp.orange,'orange · stock for the posters','var(--cy)')+kpi('Today done',sp.pct+'%',sp.target?'':'no red boxes yet — a lead plans today\'s targets',sp.pct>=100?'var(--lime)':(sp.pct>=50?'var(--amb)':'var(--mag2)'))+'</div>';
   h+=stepStrip('src');
   h+='<div class="tbar"><div class="search'+(SF.q?' has':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><input id="sf-q" placeholder="Search handle…" value="'+esc(SF.q)+'" oninput="SF.q=this.value;renderView()">'+(SF.q?'<button class="clr" onclick="SF.q=\'\';renderView()">×</button>':'<span class="kb">/</span>')+'</div>'+
     '<div class="chips">'+[['all','All'],['red','To source'],['queued','Ready to post']].map(function(x){ return '<button class="chip'+(SF.st===x[0]?' sel':'')+'" onclick="SF.st=\''+x[0]+'\';renderView()">'+x[1]+'</button>'; }).join('')+'<button class="chip'+(SF.full?' sel':'')+'" title="Older boxes are folded away so the red ones are easy to see" onclick="SF.full=!SF.full;renderView()">'+(SF.full?'Fold old boxes':'Show all boxes')+'</button></div>'+
@@ -1704,10 +1707,10 @@ function vSourcing(){
   var byPhone={}; accts.forEach(function(a){ (byPhone[a.phone]=byPhone[a.phone]||[]).push(a); });
   var phones=Object.keys(byPhone).sort(function(a,b){ return fnum(a)-fnum(b); });
   if(!phones.length) return h+'<div class="card empty">'+(set&&!Object.keys(set).length?'No phones assigned to you yet — ask your lead.':'No accounts match.')+'</div>';
-  var hidS=phones.filter(function(p){ return isDown(p); });
+  var hidS=phones.filter(function(p){ return isSrcDown(p); });
   if(hidS.length) h+=hiddenNote(hidS,'SF');
   phones.forEach(function(ph){
-    if(isDown(ph)) return;
+    if(isSrcDown(ph)) return;
     var list=byPhone[ph], red=0, tod=0; list.forEach(function(a){ var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r); red+=countAt(r.cells,n,1); tod+=countTodaySrc(r); });
     var tgt=red+tod, pct=tgt?Math.round(tod/tgt*100):0, st=phoneStatus(ph);
     h+='<div class="card grp'+(OPEN.src[ph]!==false?' open':'')+'"><div class="gh" onclick="OPEN.src[\''+jsq(ph)+'\']=(OPEN.src[\''+jsq(ph)+'\']===false);renderView()">'+IC.chev.replace('<svg','<svg class="caret"')+'<b>Phone '+esc(ph)+'</b><span class="stl '+st+'">'+esc(PH_ST.filter(function(x){ return x[0]===st; })[0][1])+'</span><div class="pb"><i style="width:'+pct+'%"></i></div><span class="n">'+tod+'/'+tgt+' today · '+red+' red</span>'+(offBy[ph]?'<span class="offn" title="Logged out, suspended or otherwise not active — fix them on Fleet">'+offBy[ph]+' not active → <a onclick="event.stopPropagation();go(\'fleet\')">Fleet</a></span>':'')+
@@ -1825,13 +1828,13 @@ async function recordDay(){
 async function autoAssignSrc(){
   var team=activeRoster(STATE.sourcers); if(!team.length){ toast('Tick the sourcers working today first (Settings).'); return; }
   var shares={}; team.forEach(function(s){ shares[s.id]=100; });
-  openModal('<div class="md-h"><h3>Auto-assign phones (sourcing)</h3><p>Each person\'s share of the day. New members can take 75% or 50% so they get fewer phones. Phones on hold or disconnected are skipped.</p></div><div class="md-b">'+team.map(function(s){ return '<div class="fld"><label>'+esc(natName(s.name||s.eid))+'</label><div class="seg">'+[100,75,50].map(function(v){ return '<button class="'+(v===100?'on':'')+'" onclick="this.parentNode.querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\');AA_SH[\''+jsq(s.id)+'\']='+v+'">'+v+'%</button>'; }).join('')+'</div></div>'; }).join('')+'</div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Cancel</button><button class="btn pri" onclick="confirmAssignSrc()">Assign phones</button></div>');
+  openModal('<div class="md-h"><h3>Auto-assign phones (sourcing)</h3><p>Each person\'s share of the day. New members can take 75% or 50% so they get fewer phones. Phones on hold are skipped; disconnected phones stay in sourcing.</p></div><div class="md-b">'+team.map(function(s){ return '<div class="fld"><label>'+esc(natName(s.name||s.eid))+'</label><div class="seg">'+[100,75,50].map(function(v){ return '<button class="'+(v===100?'on':'')+'" onclick="this.parentNode.querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\');AA_SH[\''+jsq(s.id)+'\']='+v+'">'+v+'%</button>'; }).join('')+'</div></div>'; }).join('')+'</div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Cancel</button><button class="btn pri" onclick="confirmAssignSrc()">Assign phones</button></div>');
   window.AA_SH=shares;
 }
 async function confirmAssignSrc(){
   closeModal(false);
   var map=sourceMap(), redBy={};
-  (STATE.accounts||[]).forEach(function(a){ if(isDown(a.phone)) return; var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r), t=countAt(r.cells,n,1)+countTodaySrc(r); if(t>0){ var ph=String(a.phone); redBy[ph]=(redBy[ph]||0)+countAt(r.cells,n,1); } });
+  (STATE.accounts||[]).forEach(function(a){ if(isSrcDown(a.phone)) return; var r=map[keyOf(a)]; if(!r) return; var n=srcLen(r), t=countAt(r.cells,n,1)+countTodaySrc(r); if(t>0){ var ph=String(a.phone); redBy[ph]=(redBy[ph]||0)+countAt(r.cells,n,1); } });
   var phones=Object.keys(redBy).sort(function(a,b){ return (redBy[b]-redBy[a])||(fnum(a)-fnum(b)); });
   if(!phones.length){ toast('No phones with targets.'); return; }
   var team=activeRoster(STATE.sourcers), b=team.map(function(s){ var sh=(AA_SH[s.id]||100)/100; return { id:s.id, sum:0, phones:[], sh:sh }; });
