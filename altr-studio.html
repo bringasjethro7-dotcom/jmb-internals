@@ -445,6 +445,25 @@ main{color:var(--pg-ink)}
 .ar .h b a.igh{color:inherit;text-decoration:none;border-bottom:1px dashed var(--line3);cursor:pointer} .ar .h b a.igh:hover{color:var(--lime);border-bottom-color:var(--lime)}
 .ar .igb{flex:none;display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:9px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--ink2);font-size:11px;font-weight:800;text-decoration:none;white-space:nowrap} .ar .igb:hover{color:var(--lime);border-color:rgba(198,255,77,.5)}
 #modal.wide{width:min(900px,calc(100vw - 24px))}
+/* Dec 11 — count check, starting number, history */
+.ccbar{margin:0 0 14px}
+.ccrow{padding:10px 12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
+.ccrow.need{border-color:rgba(255,61,154,.5)}
+.ccrow .cch{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ccrow .cch b{font-family:'Space Grotesk',sans-serif;font-size:14.5px}
+.ccrow .cch a{font-size:12px;font-weight:800;color:var(--cy)}
+.promo .n .st{font-size:10.5px;font-weight:700;color:var(--ink3);margin-top:5px;line-height:1.4;cursor:pointer}
+.promo .n .st b{color:var(--ink2)} .promo .n .st:hover{color:var(--ink2)}
+.promo.mini .n .st,.promo.mini .hx{display:none}
+.ghost.hx{font-size:11px;font-weight:800;padding:3px 9px;width:auto;height:auto}
+.bigspark{width:100%;height:150px;display:block}
+.bigspark polyline{fill:none;stroke:#c6ff4d;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.bigspark polygon{fill:rgba(198,255,77,.10)}
+.bs-ax{display:flex;justify-content:space-between;gap:10px;font-size:11px;font-weight:700;color:var(--ink3);margin:4px 0 12px}
+.hx-t{width:100%;border-collapse:collapse;font-size:12.5px}
+.hx-t th{text-align:left;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:6px 8px;border-bottom:1px solid var(--line)}
+.hx-t td{padding:7px 8px;border-bottom:1px solid var(--line)}
+.hx-t td.up{color:var(--lime);font-weight:800} .hx-t td.dn{color:var(--mag2);font-weight:800}
 .sp-min{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px;font-size:13px;color:var(--ink)} .sp-min input{width:64px;text-align:center;font-weight:800;font-size:15px;padding:6px 4px} .sp-min span{font-size:11.5px;color:var(--ink3);font-weight:600}
 .sp-t{width:100%;border-collapse:collapse;font-size:12.5px} .sp-t th{text-align:left;font-size:10.5px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;padding:6px 8px;border-bottom:1px solid var(--line2)} .sp-t td{padding:7px 8px;border-bottom:1px solid var(--line);color:var(--ink2);vertical-align:middle} .sp-t td b{color:var(--ink)} .sp-t td small{color:var(--ink3);font-weight:600;font-size:11px} .sp-t tr.off td{opacity:.55} .sp-t td b.add{color:#ffb3c0;font-family:'Space Grotesk',sans-serif;font-size:14px} .sp-t input[type=checkbox]{width:16px;height:16px;cursor:pointer}
 .sp-sum{margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--s3);font-size:12.5px;color:var(--ink2);font-weight:700} .sp-sum b{color:var(--ink);font-family:'Space Grotesk',sans-serif;font-size:15px}
@@ -711,7 +730,7 @@ async function loadState(quiet){
   try{
     var d=await apiGet({ action:'state', date:DATE }, 0);
     if(!d||d.error) throw new Error((d&&d.error)||'load');
-    ['phones','accounts','posting','sourcelog','sourcers','posters','audios','acctnotes','reposts','audio_history','repost_history','repost_schedule'].forEach(function(k){ d[k]=d[k]||[]; });
+    ['phones','accounts','posting','sourcelog','sourcers','posters','audios','acctnotes','reposts','audio_history','repost_history','repost_schedule','promo_posts'].forEach(function(k){ d[k]=d[k]||[]; });
     if(CFG && CFG.repost_accts===undefined) CFG.repost_accts=[];
     // keep rows edited in the last 11 s (poll races)
     if(STATE && quiet){
@@ -736,7 +755,7 @@ function livePoll(){
    updated. A refresh that brings nothing new leaves the screen alone (no flicker). */
 var STATE_AT=0, STATE_TRY=0, _stLoading=false;
 function pollEvery(){ if(DATE!==phtToday()) return 90000; return (VIEW==='promos'||VIEW==='delivery'||VIEW==='sourcing'||VIEW==='reel')?(isLead()?15000:25000):60000; }
-function stSig(d){ try{ return JSON.stringify([d.date,d.posting,d.acctnotes,d.sourcelog,d.phones,d.accounts,d.audios,d.audio_history,d.reposts,d.repost_history,d.repost_schedule,d.posters,d.sourcers]); }catch(e){ return ''; } }
+function stSig(d){ try{ return JSON.stringify([d.date,d.posting,d.acctnotes,d.sourcelog,d.phones,d.accounts,d.audios,d.audio_history,d.promo_posts,d.reposts,d.repost_history,d.repost_schedule,d.posters,d.sourcers]); }catch(e){ return ''; } }
 function liveAge(){ if(!STATE_AT) return '…'; var x=Math.max(0,Math.round((Date.now()-STATE_AT)/1000)); return x<4?'just now':(x<90?x+' s ago':Math.floor(x/60)+' min ago'); }
 function liveStamp(){ var els=document.querySelectorAll('.live-age'); for(var i=0;i<els.length;i++){ els[i].textContent=liveAge(); var q=els[i].parentNode; if(q&&q.classList) q.classList.toggle('stale', !!STATE_AT && Date.now()-STATE_AT>120000); } }
 function liveChip(){ return '<span class="clock livechip" title="This screen refreshes by itself. Click to refresh now." onclick="loadState(true)"><i></i>Live · updated <span class="live-age">'+liveAge()+'</span></span>'; }
@@ -867,7 +886,7 @@ function renderView(){
   if(keep&&$(keep)){ var el=$(keep); try{ el.focus(); if(pos!=null) el.setSelectionRange(pos,pos); }catch(_){} }
 }
 function topBar(title, sub, extra){
-  return '<div class="top"><div><h1 class="h-d">'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><span class="sp"></span>'+(extra||'')+'<input type="date" value="'+esc(DATE)+'" onchange="setDate(this.value)" style="font-weight:700;padding:7px 10px">'+(DATE!==phtToday()?'<button class="btn sm sec" onclick="setDate(\''+phtToday()+'\')">Back to today</button>':liveChip()+'<span class="clock"><i></i>'+phtClock()+' PHT</span>')+'<div class="pres" id="pres"></div></div>';
+  return '<div class="top"><div><h1 class="h-d">'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><span class="sp"></span>'+(extra||'')+'<input type="date" value="'+esc(DATE)+'" onchange="setDate(this.value)" style="font-weight:700;padding:7px 10px">'+(DATE!==phtToday()?'<button class="btn sm sec" onclick="setDate(\''+phtToday()+'\')">Back to today</button>':liveChip()+'<span class="clock"><i></i>'+phtClock()+' PHT</span>')+'<div class="pres" id="pres"></div></div>'+ccStrip();
 }
 function setDate(d){ if(!d) return; DATE=d; STATE=null; renderView(); loadState(); }
 function kpi(l,v,s,c){ return '<div class="card kpi"><div class="glow" style="background:'+(c||'var(--lime)')+'"></div><div class="k-l">'+l+'</div><div class="k-v" style="color:'+(c||'var(--ink)')+'">'+v+'</div>'+(s?'<div class="k-s">'+s+'</div>':'')+'</div>'; }
@@ -876,16 +895,17 @@ function fmtN(n){ n=Number(n||0); var neg=n<0; n=Math.abs(n); var s=n>=1e6?(n/1e
 
 /* ── PROMOTIONS (home) ── */
 function audioStats(a){
-  var id=String(a.id), hist=(STATE.audio_history||[]).filter(function(h){ return String(h.audio_id)===id; }).map(function(h){ return { d:String(h.date), c:parseInt(h.count,10)||0 }; }).sort(function(x,y){ return x.d<y.d?-1:(x.d>y.d?1:0); });
+  var id=String(a.id), hist=(STATE.audio_history||[]).filter(function(h){ return String(h.audio_id)===id; }).map(function(h){ return { d:String(h.date), c:parseInt(h.count,10)||0, by:String(h.by||'') }; }).sort(function(x,y){ return (ccTs(x.d)-ccTs(y.d)) || (x.d<y.d?-1:(x.d>y.d?1:0)); });
   var cur=hist.length?hist[hist.length-1].c:(parseInt(a.reach,10)||0), today=DATE;
   var ft=-1; for(var i=0;i<hist.length;i++){ if(hist[i].d.slice(0,10)===today){ ft=i; break; } }
   var base=(ft>0)?hist[ft-1].c:(ft===0?hist[0].c:(hist.length?hist[hist.length-1].c:cur));
   /* A promotion's "posted today" counts ONLY the accounts whose audio (the ♪ dropdown on the Delivery row) is set to it — Full or
      Partial alike. (For a few hours on Dec 11 a Full promotion counted every account in play; that was wrong — Jeth: "we don't post
      with this audio today".) */
-  var map=postingMap(), cov=0, covT=0;
-  (STATE.accounts||[]).forEach(function(x){ if(String(x.audio||'')!==id || !isActiveAcct(x) || isDown(x.phone)) return; covT++; var r=map[keyOf(x)]; if(r&&cellAt(r.cells,0)==='2') cov++; });
-  return { cur:cur, gain:cur-base, hist:hist.slice(-20), rank:(a.rank!==undefined&&a.rank!=='')?parseInt(a.rank,10):null, done:String(a.status||'').toLowerCase()==='done', kind:String(a.kind||'full').toLowerCase(), cov:cov, covT:covT };
+  var map=postingMap(), cov=0, covT=0, posts=0, seenK={};
+  (STATE.accounts||[]).forEach(function(x){ if(String(x.audio||'')!==id || !isActiveAcct(x) || isDown(x.phone)) return; covT++; var r=map[keyOf(x)]; if(r&&cellAt(r.cells,0)==='2') cov++;
+    var k=keyOf(x); if(!seenK[k]){ seenK[k]=1; posts+=postsOf(x); } });   // posts our team made on this audio today = filled Post 1–4 slots on its accounts (same rule as the client report)
+  return { cur:cur, gain:cur-base, hist:hist.slice(-20), all:hist, start:(hist.length?hist[0]:null), has:(hist.length>0 || String(a.reach==null?'':a.reach).trim()!==''), posts:posts, rank:(a.rank!==undefined&&a.rank!=='')?parseInt(a.rank,10):null, done:String(a.status||'').toLowerCase()==='done', kind:String(a.kind||'full').toLowerCase(), cov:cov, covT:covT };
 }
 function spark(hist){
   if(hist.length<2) return '<svg class="spark" viewBox="0 0 120 36"><line x1="0" y1="30" x2="120" y2="30" stroke="rgba(255,255,255,.1)"/></svg>';
@@ -962,6 +982,7 @@ function vGuide(){
   h+='<div class="card"><h4>If you are sourcing — Sourcing</h4><ol><li>Look for the <b>red boxes</b>. Each one is one piece of content to source for that account today.</li><li>Press <b>Caption</b> on the row to see the text that goes on the video for that account, and <b>Copy</b> it.</li><li>When that content is sourced and ready, <b>click the red box</b>. It turns orange — ready for the posters.</li><li>Clicked the wrong one? Click the orange box again and it goes back to red.</li><li><b>To source today</b> at the top is how many red boxes are left. When it reaches 0 you are done.</li><li>No red boxes at all? A lead has not added today\'s targets yet — tell your lead.</li></ol></div>';
   h+='<div class="card"><h4>When something stops you</h4><table><tr><td>“Fill in Post 1, 2… first”</td><td>One of the four Post boxes on that row is empty. Type it (or N/A), then press the box again.</td></tr><tr><td>“No queued content” / “nothing queued”</td><td>That account has no orange box. Tell the sourcer or your lead — it cannot be marked done without content.</td></tr><tr><td>“Start your portal timer”</td><td>Your portal timer must be running on an ALTR Media task. Start it in the portal; the Studio carries on by itself.</td></tr><tr><td>An account or a whole phone is missing</td><td>A phone that is disconnected or on hold is not on the boards — bring it back from the “Off” line under its computer on Delivery. An account that is logged out or suspended waits on Fleet until its status is fixed.</td></tr><tr><td>“Only a lead can assign boxes”</td><td>You clicked an empty box. Only red boxes are yours to click.</td></tr><tr><td>“Save failed” / “Refresh failed”</td><td>The server was busy. Wait a few seconds and do it again — check that the box kept its colour.</td></tr></table></div>';
   h+='<div class="card"><h4>Where the numbers come from</h4><table><tr><td>Accounts posted</td><td>The green boxes on Delivery, on phones that are in play.</td></tr><tr><td>Posts logged</td><td>Every Post 1–4 slot that has something typed in it. The target is 4 for each account in play.</td></tr><tr><td>Content sourced</td><td>Red boxes turned orange today, out of today\'s red boxes.</td></tr><tr><td>Ready to post</td><td>All the orange boxes — the stock the posters can use.</td></tr><tr><td>“Live · updated”</td><td>Top right of every screen. The board refreshes by itself every few seconds; click it to refresh now.</td></tr></table></div>';
+  h+='<div class="card"><h4>Instagram count check</h4><p>Several times a day the Studio asks for <b>Instagram\'s own number</b> for each audio — the reels count on the audio page. A strip shows at the top of every tab and the form opens by itself.</p><ol><li>Press <b>Open on Instagram</b> beside the audio.</li><li>Read the number of reels on the audio page.</li><li>Type it in and press <b>Save counts</b>. Type it for every audio, even if it has not moved.</li></ol><p>When one person has done it, the prompt clears for everyone. Times (PHT): '+ALARM_TIMES.map(function(t){ return ccLabel({ label:t }); }).join(' · ')+'.</p><p>The first count an audio gets is its <b>starting number</b>. The card shows how far it has moved since, and <b>History</b> shows it day by day beside the posts we made.</p></div>';
   h+='<div class="card"><h4>Phone status</h4><table><tr><td>Connected</td><td>Working. Its accounts are in today\'s target.</td></tr><tr><td>Has an issue</td><td>Still in the target, but something needs a look. Tell your lead what it is.</td></tr><tr><td>Disconnected</td><td>Cannot be used. The phone and its accounts leave the posting and sourcing boards and today\'s target. Tap it on the “Off” line under its computer (Delivery) when it is connected again and it all comes back.</td></tr><tr><td>On hold</td><td>Parked by a lead with a reason. Off the boards and out of the target until a lead takes it off hold.</td></tr></table></div>';
   if(lead) h+='<div class="card"><h4>For leads — every day</h4><ol><li><b>Delivery:</b> make sure every phone shows its real status, so the targets are right.</li><li><b>Sourcing → Plan today\'s targets:</b> set the least ready content every account should have (for example 5). The Studio adds only the red boxes needed to reach it, leaves out phones that are off or have an issue, and splits the phones between the sourcers by their share (100 / 75 / 50%). You see the whole plan before anything is saved.</li><li><b>Delivery → What is left · hand over:</b> shows, live, every phone that still has accounts to post and who holds it. Tick the backups (100 / 75 / 50%) and the phones move to them; “Give the phones back” restores the lists afterwards.</li><li><b>Promotions → Today, live:</b> accounts posted, posts logged, content sourced, each phone, and who is working — all from the boxes.</li><li><b>Count check</b> when the alarm rings: enter the reels count and the US trending position for each live audio.</li><li><b>End of day…</b> on Promotions writes the client report and clears the posted boxes.</li></ol></div>';
   h+='</div>';
@@ -1185,7 +1206,7 @@ function vPromos(){
   var live=aud.filter(function(a){ return String(a.status||'').toLowerCase()!=='done'; }), done=aud.filter(function(a){ return String(a.status||'').toLowerCase()==='done'; });
   var charted=live.map(function(a){ return { a:a, s:audioStats(a) }; }).filter(function(x){ return x.s.rank; }).sort(function(x,y){ return x.s.rank-y.s.rank; });
   var h=topBar('Promotions <em>today</em>', fmtD(DATE)+' · '+live.length+' live promotion'+(live.length===1?'':'s')+(done.length?' · '+done.length+' achieved':''), lead?'<button class="btn mag sm" onclick="addPromo()">'+IC.plus+' Promotion</button><button class="btn sec sm" onclick="addRepost()">'+IC.plus+' Repost</button>':'');
-  if(alarmDue()) h+='<div class="card promo alarm" style="margin-bottom:14px"><div class="disc" style="animation:spin 2s linear infinite"></div><div class="t"><b>Count check — '+esc(alarmSlotLabel())+'</b><small>Open each live audio on Instagram and enter the reels-using count and the US trending position.</small></div><button class="btn pri" onclick="openCountCheck()">Enter counts</button><button class="ghost" onclick="snoozeAlarm()">Snooze today</button></div>';
+  // the count-check strip is drawn by topBar() on every tab (Dec 11)
   // headline numbers
   var totalReels=live.reduce(function(s,a){ return s+audioStats(a).cur; },0), gain=live.reduce(function(s,a){ return s+audioStats(a).gain; },0);
   h+='<div class="kpis">'+kpi('Reels using our audios',fmtN(totalReels),(gain>=0?'+':'')+fmtN(gain)+' today','var(--lime)')+kpi('Best chart position',charted.length?('#'+charted[0].s.rank):'—',charted.length?esc(charted[0].a.title):'no placements yet','var(--mag2)')+kpi('Posts out today',prog.posts,'of '+prog.postsTarget+' (4 per account) · '+prog.posted+'/'+prog.total+' accounts done','var(--cy)')+kpi('Achieved',done.length,'promotions marked done','var(--ink2)')+'</div>';
@@ -1212,13 +1233,53 @@ function vPromos(){
 function promoCard(a,s,cls){
   var lead=isLead();
   return '<div class="card promo '+(cls||'s6')+' '+(s.kind==='partial'?'partial':'')+(s.done?' done':' live')+'"><div class="disc"></div><div class="t">'+(s.done?'':'<div class="livebar"><span class="livepill"><i></i>Live</span><span class="eqz"><i></i><i></i><i></i><i></i><i></i></span><span>promoting now</span></div>')+'<b title="'+esc(a.title)+'">'+esc(a.title||('Audio '+a.id))+'</b><small><span class="chip" style="padding:1px 8px">'+(s.kind==='partial'?'Partial':'Full')+'</span>'+(s.done?'<span class="chip" style="background:rgba(198,255,77,.14);color:var(--lime)">✓ achieved</span>':'')+(a.link?'<a href="'+esc(a.link)+'" target="_blank" rel="noopener">open ↗</a>':'')+
-    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' accounts posted today</span>':(s.done?'':'<span class="cov">0 posted today · no account is set to this audio</span>'))+'</small>'+
-    '<div class="row" style="margin-top:8px;gap:8px"><span class="rank'+(s.rank?'':' none')+'" onclick="'+(lead?'editRank(\''+jsq(a.id)+'\')':'')+'" title="US trending position">'+(s.rank?'#'+s.rank+' US':'not charting')+'</span>'+(lead?'<button class="ghost" onclick="promoMenu(\''+jsq(a.id)+'\',this)">'+IC.dots+'</button>':'')+'</div></div>'+
-    spark(s.hist)+'<div class="n"><div class="v" onclick="'+(lead?'editCount(\''+jsq(a.id)+'\')':'')+'" title="reels using this audio">'+fmtN(s.cur)+'</div><div class="g '+(s.gain>0?'up':(s.gain<0?'dn':'flat'))+'">'+(s.gain>0?'+':'')+fmtN(s.gain)+' today</div></div></div>';
+    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' accounts posted today'+(s.posts?' · '+s.posts+' posts':'')+'</span>':(s.done?'':'<span class="cov">0 posted today · no account is set to this audio</span>'))+'</small>'+
+    '<div class="row" style="margin-top:8px;gap:8px"><span class="rank'+(s.rank?'':' none')+'" onclick="'+(lead?'editRank(\''+jsq(a.id)+'\')':'')+'" title="US trending position">'+(s.rank?'#'+s.rank+' US':'not charting')+'</span>'+'<button class="ghost hx" onclick="promoHistory(\''+jsq(a.id)+'\')" title="Instagram count, day by day">History</button>'+(lead?'<button class="ghost" onclick="promoMenu(\''+jsq(a.id)+'\',this)">'+IC.dots+'</button>':'')+'</div></div>'+
+    spark(s.hist)+promoNum(a,s)+'</div>';
+}
+/* the number on the right of a promotion card: Instagram's own count, today's change, and how far it has moved since its starting number */
+function promoNum(a,s){
+  var lead=isLead(), id=jsq(a.id);
+  if(!s.has) return '<div class="n"><div class="v" style="color:var(--ink3);cursor:default">—</div><div class="g flat">no Instagram count yet</div>'+(s.done?'':'<button class="btn sm pri" style="margin-top:6px" onclick="editCount(\''+id+'\')">Enter starting count</button>')+'</div>';
+  var st=s.start, since=st?(s.cur-st.c):0;
+  return '<div class="n"><div class="v" onclick="'+(lead?'editCount(\''+id+'\')':'')+'" title="reels using this audio — Instagram\'s own count">'+fmtN(s.cur)+'</div><div class="g '+(s.gain>0?'up':(s.gain<0?'dn':'flat'))+'">'+(s.gain>0?'+':'')+fmtN(s.gain)+' today</div>'+
+    (st?'<div class="st" onclick="promoHistory(\''+id+'\')" title="Open the day-by-day history">start '+fmtN(st.c)+' · '+esc(ccDay(st.d))+'<br><b>'+(since>=0?'+':'')+fmtN(since)+'</b> since the start</div>':'')+'</div>';
+}
+function promoDays(a){   // one row per day: Instagram's last count that day, the change, how many checks, and the posts our team made
+  var s=audioStats(a), days={}, order=[];
+  s.all.forEach(function(p){ var d=p.d.slice(0,10); if(!days[d]){ days[d]={ first:p.c, last:p.c, n:0 }; order.push(d); } days[d].last=p.c; days[d].n++; });
+  var led={}; (STATE.promo_posts||[]).forEach(function(r){ if(String(r.audio_id)===String(a.id)) led[String(r.date).slice(0,10)]=parseInt(r.posts,10)||0; });
+  if((s.covT||s.posts) && (led[DATE]===undefined || DATE===phtToday())) led[DATE]=s.posts;   // the day on screen, counted live
+  Object.keys(led).forEach(function(d){ if(!days[d]){ days[d]={ first:null, last:null, n:0 }; order.push(d); } });
+  order.sort();
+  var prev=null;
+  return order.map(function(d){ var x=days[d], ch=null; if(x.last!==null){ ch=(prev===null)?(x.last-x.first):(x.last-prev); prev=x.last; } return { d:d, count:x.last, change:ch, checks:x.n, posts:(led[d]!==undefined?led[d]:null) }; });
+}
+function bigSpark(pts){
+  if(pts.length<2) return '';
+  var W=560, H=150, t0=ccTs(pts[0].d), t1=ccTs(pts[pts.length-1].d), tr=(t1-t0)||1, vals=pts.map(function(p){ return p.c; }), mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals), vr=(mx-mn)||1;
+  var xy=pts.map(function(p,i){ var x=(t1>t0)?((ccTs(p.d)-t0)/tr):(i/(pts.length-1)); return (6+x*(W-12)).toFixed(1)+','+(12+(1-(p.c-mn)/vr)*(H-30)).toFixed(1); });
+  return '<svg class="bigspark" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none"><polygon points="6,'+(H-6)+' '+xy.join(' ')+' '+(W-6)+','+(H-6)+'"/><polyline points="'+xy.join(' ')+'"/></svg>'+
+    '<div class="bs-ax"><span>'+esc(ccWhen(pts[0].d))+' · '+Number(pts[0].c).toLocaleString()+'</span><span>'+esc(ccWhen(pts[pts.length-1].d))+' · '+Number(pts[pts.length-1].c).toLocaleString()+'</span></div>';
+}
+function promoHistory(id){
+  var a=audioById(id); if(!a) return; var s=audioStats(a), rows=promoDays(a), st=s.start, N=function(n){ return Number(n||0).toLocaleString(); };
+  var pd=rows.filter(function(r){ return r.posts!==null; }), postsAll=pd.reduce(function(t,r){ return t+(r.posts||0); },0);
+  var h='<div class="md-h"><h3>'+esc(a.title||('Audio '+a.id))+' — Instagram count</h3><p>'+
+    (st?('Started at <b>'+N(st.c)+'</b> on '+esc(ccWhen(st.d))+' · now <b>'+N(s.cur)+'</b> · <b>'+(s.cur-st.c>=0?'+':'')+N(s.cur-st.c)+'</b> since the start.'):'No Instagram count has been entered for this audio yet. The first one becomes its starting number.')+
+    (pd.length?(' Our team posted <b>'+N(postsAll)+'</b> on it since '+esc(ccDay(pd[0].d))+'.'):'')+'</p></div><div class="md-b">';
+  h+=bigSpark(s.all);
+  if(rows.length){
+    h+='<table class="hx-t"><tr><th>Day</th><th>Instagram count</th><th>Change</th><th>Checks</th><th>Posts we made</th></tr>'+rows.slice().reverse().map(function(r){
+      return '<tr><td>'+esc(ccDay(r.d))+(r.d===phtToday()?' <span class="muted">today</span>':'')+'</td><td>'+(r.count===null?'<span class="muted">not entered</span>':N(r.count))+'</td><td class="'+(r.change>0?'up':(r.change<0?'dn':''))+'">'+(r.change===null?'—':((r.change>0?'+':'')+N(r.change)))+'</td><td>'+(r.checks||'—')+'</td><td>'+(r.posts===null?'—':N(r.posts))+'</td></tr>'; }).join('')+'</table>';
+    h+='<p class="muted" style="font-size:11.5px;margin-top:10px">Instagram count = the number on the audio page, typed in at the count checks. Change = that day\'s last count against the day before (first day: against the starting number). Posts we made = filled Post 1–4 slots on the accounts set to this audio; earlier days come from the End of day record.</p>';
+  }
+  h+='</div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Close</button>'+(s.done?'':'<button class="btn pri" onclick="closeModal(false);editCount(\''+jsq(a.id)+'\')">'+(s.has?'Enter a count now':'Enter starting count')+'</button>')+'</div>';
+  openModal(h); try{ $('modal').classList.add('wide'); }catch(e){}
 }
 function audioById(id){ return (STATE.audios||[]).filter(function(a){ return String(a.id)===String(id); })[0]||null; }
 function parseLoose(v){ v=String(v||'').trim().replace(/,/g,''); var m=v.match(/^([\d.]+)\s*([kKmM])?$/); if(!m) return NaN; var n=parseFloat(m[1]); if(m[2]){ n*=(m[2].toLowerCase()==='k'?1e3:1e6); } return Math.round(n); }
-async function editCount(id){ var a=audioById(id); if(!a) return; var v=await askText('Reels using "'+a.title+'"', 'The number Instagram shows on the audio page. 2.3K and 1.2M are fine.', String(a.reach||'')); if(v===null) return; var n=parseLoose(v); if(isNaN(n)){ toast('Enter a number'); return; } a.reach=n; STATE.audio_history=(STATE.audio_history||[]).concat([{ audio_id:a.id, date:DATE+' '+phtClock(), count:n }]); renderView(); apiPost({ action:'audio_save', id:a.id, reach:n }).then(function(d){ if(d&&d.error) toast(d.error); else toast('Saved'); }).catch(function(){ toast('Save failed'); }); }
+async function editCount(id){ var a=audioById(id); if(!a) return; var s0=audioStats(a); var v=await askText((s0.has?'Reels using "':'Starting count for "')+a.title+'"', (s0.has?'':'This is the first count for this audio, so it is saved as its starting number. ')+'The number Instagram shows on the audio page. 2.3K and 1.2M are fine.', String(a.reach||'')); if(v===null) return; var n=parseLoose(v); if(isNaN(n)){ toast('Enter a number'); return; } a.reach=n; STATE.audio_history=(STATE.audio_history||[]).concat([{ audio_id:a.id, date:ccStamp(), count:n, by:myName() }]); paintTabs(); renderView(); apiPost({ action:'audio_save', id:a.id, reach:n, check:1 }).then(function(d){ if(d&&d.error) toast(d.error); else toast(s0.has?'Saved':'Starting count saved'); }).catch(function(){ toast('Save failed'); }); }
 async function editRank(id){ var a=audioById(id); if(!a) return; var v=await askText('US trending position for "'+a.title+'"', 'From the in-app Trending list. Leave empty if it is not charting.', String(a.rank||'')); if(v===null) return; var n=String(v).trim()===''?'':parseInt(v,10); if(n!==''&&isNaN(n)){ toast('Enter a number'); return; } a.rank=n; renderView(); apiPost({ action:'audio_save', id:a.id, rank:n }).then(function(d){ if(d&&d.error) toast(d.error); else toast(n===''?'Rank cleared':'#'+n+' saved'); }).catch(function(){ toast('Save failed'); }); }
 function promoMenu(id, btn){
   closeMenus(); var a=audioById(id); if(!a) return;
@@ -1230,10 +1291,10 @@ function setPromo(id, patch){ var a=audioById(id); if(!a) return; Object.assign(
 async function renamePromo(id){ var a=audioById(id); if(!a) return; var t=await askText('Title', 'Song / audio title as the client knows it.', a.title||''); if(t===null) return; var l=await askText('Instagram audio link', 'Optional.', a.link||''); if(l===null) return; setPromo(id, { title:t, link:l }); }
 async function delPromo(id){ var a=audioById(id); if(!a) return; if(!(await confirmBox('Delete "'+a.title+'"?', 'Its history points go too.', 'Delete', true))) return; STATE.audios=STATE.audios.filter(function(x){ return String(x.id)!==String(id); }); renderView(); apiPost({ action:'audio_del', id:id }).then(function(d){ if(d&&d.error) toast(d.error); }).catch(function(){ toast('Failed'); }); }
 async function addPromo(){
-  openModal('<div class="md-h"><h3>New promotion</h3><p>A promoted audio the team posts reels on. Counts are entered at the four daily count checks.</p></div><div class="md-b"><div class="fld"><label>Audio / song title</label><input id="ap-t" placeholder="e.g. Espresso — Sabrina Carpenter"></div><div class="fld"><label>Instagram audio link (optional)</label><input id="ap-l" placeholder="https://www.instagram.com/reels/audio/…"></div><div class="fld"><label>Type</label><div class="seg"><button class="on" onclick="this.parentNode.querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\');window.AP_K=\'full\'">Full — every account posts it</button><button onclick="this.parentNode.querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\');window.AP_K=\'partial\'">Partial — selected accounts</button></div></div></div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Cancel</button><button class="btn mag" onclick="saveNewPromo()">Add promotion</button></div>');
+  openModal('<div class="md-h"><h3>New promotion</h3><p>A promoted audio the team posts reels on. Type the number Instagram shows on the audio page right now — it is saved as the <b>starting number</b>, so its growth can be followed from here.</p></div><div class="md-b"><div class="fld"><label>Audio / song title</label><input id="ap-t" placeholder="e.g. Espresso — Sabrina Carpenter"></div><div class="fld"><label>Instagram audio link (optional)</label><input id="ap-l" placeholder="https://www.instagram.com/reels/audio/…"></div><div class="fld"><label>Reels on this audio right now — starting number</label><input id="ap-c" inputmode="decimal" placeholder="e.g. 1,250 or 2.3K · type 0 if it has none yet"></div><div class="fld"><label>Type</label><div class="seg"><button class="on" onclick="this.parentNode.querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\');window.AP_K=\'full\'">Full — every account posts it</button><button onclick="this.parentNode.querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\');window.AP_K=\'partial\'">Partial — selected accounts</button></div></div></div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Cancel</button><button class="btn mag" onclick="saveNewPromo()">Add promotion</button></div>');
   window.AP_K='full';
 }
-async function saveNewPromo(){ var t=$('ap-t').value.trim(), l=$('ap-l').value.trim(); if(!t){ toast('Give it a title'); return; } closeModal(false); try{ var d=await apiPost({ action:'audio_save', title:t, link:l, kind:window.AP_K||'full', status:'progress' }); if(d&&d.error) toast(d.error); else { toast('Promotion added'); loadState(true); } }catch(e){ toast('Save failed'); } }
+async function saveNewPromo(){ var t=$('ap-t').value.trim(), l=$('ap-l').value.trim(), c=$('ap-c')?$('ap-c').value.trim():'', n=parseLoose(c); if(!t){ toast('Give it a title'); return; } if(c===''||isNaN(n)){ toast('Type the number Instagram shows on the audio page now — it is the starting number (0 if none yet)'); try{ $('ap-c').focus(); }catch(e){} return; } closeModal(false); try{ var d=await apiPost({ action:'audio_save', title:t, link:l, kind:window.AP_K||'full', status:'progress', reach:n, check:1 }); if(d&&d.error) toast(d.error); else { toast('Promotion added — starting at '+Number(n).toLocaleString()); loadState(true); } }catch(e){ toast('Save failed'); } }
 function repostStats(r){ var id=String(r.id), hist=(STATE.repost_history||[]).filter(function(h){ return String(h.repost_id)===id; }).map(function(h){ return { d:String(h.date), c:parseInt(h.count,10)||0 }; }).sort(function(x,y){ return x.d<y.d?-1:(x.d>y.d?1:0); }); var cur=hist.length?hist[hist.length-1].c:(parseInt(r.reach,10)||0); var ft=-1; for(var i=0;i<hist.length;i++){ if(hist[i].d.slice(0,10)===DATE){ ft=i; break; } } var base=(ft>0)?hist[ft-1].c:(ft===0?hist[0].c:(hist.length?hist[hist.length-1].c:cur)); return { cur:cur, gain:cur-base }; }
 async function addRepost(){ var l=await askText('Reel link', 'The reel that was reposted.', ''); if(l===null||!l.trim()) return; var r=await askText('Reach right now', 'Numbers like 12.5K are fine.', '0'); if(r===null) return; var n=parseLoose(r); if(isNaN(n)) n=0; try{ var d=await apiPost({ action:'repost_save', link:l.trim(), reach:n, count:1, date:DATE, status:'progress' }); if(d&&d.error) toast(d.error); else { toast('Repost logged'); loadState(true); } }catch(e){ toast('Save failed'); } }
 async function editRepost(id){ var r=(STATE.reposts||[]).filter(function(x){ return String(x.id)===String(id); })[0]; if(!r) return; var v=await askText('Reach for this repost', 'Current reach on the reposted reel.', String(r.reach||'')); if(v===null) return; var n=parseLoose(v); if(isNaN(n)){ toast('Enter a number'); return; } r.reach=n; STATE.repost_history=(STATE.repost_history||[]).concat([{ repost_id:r.id, date:DATE+' '+phtClock(), count:n }]); renderView(); apiPost({ action:'repost_save', id:r.id, reach:n }).then(function(d){ if(d&&d.error) toast(d.error); else toast('Saved'); }).catch(function(){ toast('Save failed'); }); }
@@ -1302,33 +1363,90 @@ function parseSchedLines(txt){
 async function schedSave(){ var items=parseSchedLines($('sch-t').value); if(!items.length){ toast('No lines with a date and a link found'); return; } try{ var d=await apiPost({ action:'repost_sched_set', items:items }); if(d&&d.ok){ toast('Added '+d.added+' to the schedule'); closeModal(false); loadState(true); } else toast((d&&d.error)||'Failed'); }catch(e){ toast('Save failed'); } }
 async function schedDel(id){ try{ var d=await apiPost({ action:'repost_sched_del', id:id }); if(d&&d.ok){ STATE.repost_schedule=(STATE.repost_schedule||[]).filter(function(x){ return String(x.id)!==String(id); }); closeModal(false); schedModal(); } else toast((d&&d.error)||'Failed'); }catch(e){ toast('Failed'); } }
 async function repostDone(id){ var r=(STATE.reposts||[]).filter(function(x){ return String(x.id)===String(id); })[0]; if(!r) return; r.status='done'; renderView(); apiPost({ action:'repost_save', id:id, status:'done' }).catch(function(){ toast('Save failed'); }); }
-/* count-check alarm — 10:00 · 11:50 · 15:00 · 16:30 PHT, once per slot per day */
-var ALARM_TIMES=['10:00','11:50','15:00','16:30'];
-function alarmSlot(){ var o=phtParts(), now=parseInt(o.hour,10)*60+parseInt(o.minute,10); for(var i=ALARM_TIMES.length-1;i>=0;i--){ var p=ALARM_TIMES[i].split(':'), t=parseInt(p[0],10)*60+parseInt(p[1],10); if(now>=t && now<t+40) return ALARM_TIMES[i]; } return ''; }
-function alarmSlotLabel(){ var s=alarmSlot(); if(!s) return ''; var p=s.split(':'), h=parseInt(p[0],10); return (h%12||12)+':'+p[1]+' '+(h>=12?'PM':'AM'); }
-function alarmKey(){ return 'altr2_alarm_'+phtToday()+'_'+alarmSlot(); }
-function alarmDue(){ var s=alarmSlot(); if(!s||!STATE) return false; if(!(STATE.audios||[]).some(function(a){ return String(a.status||'').toLowerCase()!=='done'; })) return false; try{ if(localStorage.getItem(alarmKey())) return false; if(localStorage.getItem('altr2_alarm_snooze')===phtToday()) return false; }catch(e){} return true; }
-var _alarmRang='';
-function alarmTick(){ if(!STATE||!alarmDue()) return; var k=alarmKey(); if(_alarmRang===k) return; _alarmRang=k; try{ ringAlarm(); }catch(e){} paintTabs(); if(VIEW==='promos') renderView(); else toast('Count check — enter the reels-using counts (Promotions).'); }
+/* ══ COUNT CHECK — Instagram's own number on each audio (rebuilt Dec 11, Jeth: "there will be the alarm prompt, and we will encode
+   the total number of IG Reels … we need to have it again … whenever we add the promotion, also record the starting number") ══
+   · Times are PHT: the four day checks, then the same four twelve hours later for the night shift.
+   · A check stays open until the next one starts. It is DONE FOR EVERYONE once each live audio has a count entered since it
+     started — that is read from the shared history, so one person doing it clears the prompt on every screen.
+   · Until then: a strip on every tab, a ring, and the form opens by itself (never while someone is typing; not for the owner).
+     "Later" brings it back in 10 minutes. The old "Snooze today" is gone — that is how the count stopped being entered.
+   · The first count an audio ever gets is its STARTING NUMBER. */
+var ALARM_TIMES=['10:00','11:50','15:00','16:30','22:00','23:50','03:00','04:30'];
+var CC_LATER_MS=600000;
+function ccNow(){ return Date.now(); }
+function ccSlot(){   // the check that is open now = the latest one that has started
+  var now=ccNow(), p=new Date(now+8*3600000), day0=Date.UTC(p.getUTCFullYear(),p.getUTCMonth(),p.getUTCDate())-8*3600000, best=null;
+  [-1,0].forEach(function(off){ ALARM_TIMES.forEach(function(x){ var q=x.split(':'), t=day0+off*86400000+(parseInt(q[0],10)*60+parseInt(q[1],10))*60000; if(t<=now && (!best||t>best.at)) best={ at:t, label:x }; }); });
+  return best;
+}
+function ccLabel(x){ x=x||ccSlot(); if(!x) return ''; var p=String(x.label).split(':'), h=parseInt(p[0],10); return (h%12||12)+':'+p[1]+' '+(h>=12?'PM':'AM'); }
+function ccTs(v){   // "2026-12-11 15:02" (saved) or "2026-12-11 3:02 PM" (older screens) → the moment, PHT
+  var m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?:\s*(AM|PM))?)?/i); if(!m) return 0;
+  var h=m[4]===undefined?0:parseInt(m[4],10), mi=m[5]===undefined?0:parseInt(m[5],10); if(m[6]) h=(h%12)+(/pm/i.test(m[6])?12:0);
+  return Date.UTC(parseInt(m[1],10), parseInt(m[2],10)-1, parseInt(m[3],10), h-8, mi);
+}
+function ccStamp(){ var o=phtParts(new Date(ccNow())); return o.year+'-'+o.month+'-'+o.day+' '+o.hour+':'+o.minute; }
+function ccDay(d){ var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return String(d||''); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(m[2],10)-1]+' '+parseInt(m[3],10); }
+function ccWhen(d){ var t=ccTs(d); if(!t) return ''; var o=phtParts(new Date(t)), h=parseInt(o.hour,10); return ccDay(o.year+'-'+o.month+'-'+o.day)+', '+(h%12||12)+':'+o.minute+' '+(h>=12?'PM':'AM'); }
+function liveAudios(){ return ((STATE&&STATE.audios)||[]).filter(function(a){ return String(a.status||'').toLowerCase()!=='done'; }); }
+function ccLastOf(a){ var id=String(a.id), best=null; ((STATE&&STATE.audio_history)||[]).forEach(function(h){ if(String(h.audio_id)!==id) return; var t=ccTs(h.date); if(!best||t>=best.t) best={ t:t, c:parseInt(h.count,10)||0, d:String(h.date), by:String(h.by||'') }; }); return best; }
+function ccMissing(x){ x=x||ccSlot(); if(!x) return []; return liveAudios().filter(function(a){ var l=ccLastOf(a); return !l || l.t<x.at; }); }
+function ccKey(x){ return 'altr2_cc_'+x.at; }
+function alarmDue(){ if(!STATE||!USER) return false; var x=ccSlot(); if(!x||!liveAudios().length) return false; if(!ccMissing(x).length) return false; try{ if(localStorage.getItem(ccKey(x))) return false; }catch(e){} return true; }
+function ccQuiet(){ try{ return parseInt(localStorage.getItem('altr2_cc_later')||'0',10)>ccNow(); }catch(e){ return false; } }
+function ccLater(){ try{ localStorage.setItem('altr2_cc_later', String(ccNow()+CC_LATER_MS)); }catch(e){} closeModal(false); toast('Count check — it comes back in 10 minutes'); }
+function ccModalOpen(){ var m=$('modal'); return !!(m&&m.classList&&m.classList.contains('on')); }
+function ccTyping(){ var ae=document.activeElement; return !!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(String(ae.tagName||''))); }
+function ccStrip(){
+  if(!alarmDue()) return '';
+  var x=ccSlot(), miss=ccMissing(x);
+  return '<div class="card promo alarm ccbar"><div class="disc" style="animation:spin 2s linear infinite"></div><div class="t"><b>Count check — '+esc(ccLabel(x))+'</b><small><span>Instagram\'s count is still needed for '+miss.map(function(a){ return '<span style="color:var(--ink)">'+esc(a.title||('Audio '+a.id))+'</span>'; }).join(', ')+'. Open the audio on Instagram and type the number of reels it shows.</span></small></div><button class="btn pri" onclick="openCountCheck()">Enter counts</button></div>';
+}
+var _ccShown='', _ccRang='';
+function alarmTick(){
+  if(!STATE||!USER) return;
+  var due=alarmDue(), x=due?ccSlot():null, sig=x?String(x.at):'';
+  if(sig!==_ccShown){ _ccShown=sig; paintTabs(); renderView(); }          // the strip appears when a check starts
+  if(!due || ccQuiet()) return;
+  var canPop=!(isOwner()||ccModalOpen()||ccTyping());
+  if(_ccRang!==sig){ _ccRang=sig; if(!canPop){ if(!isOwner()){ try{ ringAlarm(); }catch(e){} } toast('Count check '+ccLabel(x)+' — enter the Instagram counts (strip at the top)'); } }
+  if(!canPop) return;
+  try{ ringAlarm(); }catch(e){}
+  openCountCheck(true);
+}
 setInterval(alarmTick, 30000);
-function snoozeAlarm(){ try{ localStorage.setItem('altr2_alarm_snooze', phtToday()); }catch(e){} paintTabs(); renderView(); }
 function ringAlarm(){ var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; var ac=new AC(), t=ac.currentTime; [0,0.6,1.2].forEach(function(o){ [880,1174.66,1567.98].forEach(function(f,i){ var x=ac.createOscillator(), g=ac.createGain(); x.type='sine'; x.frequency.value=f; g.gain.setValueAtTime(0.0001,t+o+i*0.12); g.gain.exponentialRampToValueAtTime(0.25,t+o+i*0.12+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+o+i*0.12+0.4); x.connect(g); g.connect(ac.destination); x.start(t+o+i*0.12); x.stop(t+o+i*0.12+0.5); }); }); }
-function openCountCheck(){
-  var live=(STATE.audios||[]).filter(function(a){ return String(a.status||'').toLowerCase()!=='done'; }), reps=(STATE.reposts||[]).filter(function(r){ return String(r.status||'').toLowerCase()!=='done'; });
-  openModal('<div class="md-h"><h3>Count check · '+esc(alarmSlotLabel())+'</h3><p>Open each audio on Instagram, read the reels-using count and the US trending position, type them here. Leave a field empty to keep the old value.</p></div><div class="md-b">'+
-    live.map(function(a){ var s=audioStats(a); return '<div class="f2" style="align-items:end;margin-bottom:8px"><div class="fld" style="margin:0"><label>'+esc(a.title)+' <span class="muted">now '+fmtN(s.cur)+'</span></label><input id="cc-r-'+esc(a.id)+'" placeholder="reels using"></div><div class="fld" style="margin:0"><label>US rank <span class="muted">'+(s.rank?'#'+s.rank:'—')+'</span></label><input id="cc-k-'+esc(a.id)+'" placeholder="# or empty"></div></div>'; }).join('')+
+function openCountCheck(auto){
+  var x=ccSlot(), live=liveAudios(), reps=(STATE.reposts||[]).filter(function(r){ return String(r.status||'').toLowerCase()!=='done'; });
+  if(auto){ try{ localStorage.setItem('altr2_cc_later', String(ccNow()+CC_LATER_MS)); }catch(e){} }   // however the form is closed, it does not pop again for 10 minutes
+  if(!live.length && !reps.length){ toast('No live promotions to count'); return; }
+  openModal('<div class="md-h"><h3>Count check'+(x?' · '+esc(ccLabel(x)):'')+'</h3><p>Open each audio on Instagram and type the number of reels it shows on the audio page. Type it for <b>every</b> audio — the same number is fine if it has not moved. 2.3K and 1.2M are fine.</p></div><div class="md-b">'+
+    live.map(function(a){ var st=audioStats(a), l=ccLastOf(a), need=!!x&&(!l||l.t<x.at);
+      return '<div class="ccrow'+(need?' need':'')+'"><div class="cch"><b>'+esc(a.title||('Audio '+a.id))+'</b>'+(a.link?'<a href="'+esc(a.link)+'" target="_blank" rel="noopener">Open on Instagram ↗</a>':'<span class="muted">no audio link saved</span>')+'</div>'+
+        '<div class="muted" style="font-size:11.5px;margin:2px 0 6px">'+(l?('last count '+Number(l.c).toLocaleString()+' · '+esc(ccWhen(l.d))+(l.by?' · '+esc(natName(l.by)):'')):'no count yet — this one is saved as the starting number')+'</div>'+
+        '<div class="f2" style="align-items:end"><div class="fld" style="margin:0"><label>Reels using this audio now</label><input id="cc-r-'+esc(a.id)+'" inputmode="decimal" placeholder="'+(l?'e.g. '+Number(l.c).toLocaleString():'e.g. 1,250')+'"></div><div class="fld" style="margin:0"><label>US rank <span class="muted">'+(st.rank?'#'+st.rank:'—')+'</span></label><input id="cc-k-'+esc(a.id)+'" placeholder="# or empty"></div></div></div>'; }).join('')+
     (reps.length?'<div class="lbl" style="margin:12px 0 6px">Reposts — reach</div>'+reps.map(function(r){ var rs=repostStats(r); return '<div class="fld" style="margin-bottom:8px"><label style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(r.link||('Reel '+r.id))+' <span class="muted">now '+fmtN(rs.cur)+'</span></label><input id="cc-p-'+esc(r.id)+'" placeholder="reach"></div>'; }).join(''):'')+
-    '</div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Later</button><button class="btn pri" onclick="saveCountCheck()">Save counts</button></div>');
+    '</div><div class="md-f"><button class="btn sec" onclick="ccLater()">Later (10 min)</button><button class="btn pri" onclick="saveCountCheck()">Save counts</button></div>');
 }
 async function saveCountCheck(){
-  var live=(STATE.audios||[]).filter(function(a){ return String(a.status||'').toLowerCase()!=='done'; }), reps=(STATE.reposts||[]).filter(function(r){ return String(r.status||'').toLowerCase()!=='done'; }), n=0;
-  for(var i=0;i<live.length;i++){ var a=live[i], r=$('cc-r-'+a.id), k=$('cc-k-'+a.id), p={ action:'audio_save', id:a.id }, any=false;
-    if(r&&r.value.trim()!==''){ var v=parseLoose(r.value); if(!isNaN(v)){ p.reach=v; a.reach=v; any=true; } }
-    if(k&&k.value.trim()!==''){ var rk=parseInt(k.value,10); if(!isNaN(rk)){ p.rank=rk; a.rank=rk; any=true; } }
-    if(any){ n++; try{ await apiPost(p); }catch(e){} } }
-  for(var j=0;j<reps.length;j++){ var rp=reps[j], f=$('cc-p-'+rp.id); if(f&&f.value.trim()!==''){ var pv=parseLoose(f.value); if(!isNaN(pv)){ rp.reach=pv; n++; try{ await apiPost({ action:'repost_save', id:rp.id, reach:pv }); }catch(e){} } } }
-  try{ localStorage.setItem(alarmKey(),'1'); }catch(e){}
-  closeModal(false); toast(n?('Saved '+n+' count'+(n===1?'':'s')):'Nothing entered — check done'); paintTabs(); loadState(true);
+  var x=ccSlot(), live=liveAudios(), reps=(STATE.reposts||[]).filter(function(r){ return String(r.status||'').toLowerCase()!=='done'; }), n=0, bad=[], send=[], failed=[];
+  live.forEach(function(a){ var r=$('cc-r-'+a.id), k=$('cc-k-'+a.id), p={ action:'audio_save', id:a.id }, any=false, cnt=false;
+    if(r&&String(r.value||'').trim()!==''){ var v=parseLoose(r.value); if(isNaN(v)) bad.push(a.title); else { p.reach=v; p.check=1; any=true; cnt=true; } }
+    if(k&&String(k.value||'').trim()!==''){ var rk=parseInt(k.value,10); if(!isNaN(rk)){ p.rank=rk; any=true; } }
+    if(any) send.push({ a:a, p:p, cnt:cnt }); });
+  if(bad.length){ toast('Not a number: '+bad.join(', ')+' — type it like 1250 or 2.3K'); return; }
+  for(var i=0;i<send.length;i++){ var s1=send[i], ok=false;
+    try{ var d=await apiPost(s1.p); ok=!(d&&d.error); }catch(e){ ok=false; }
+    if(!ok){ failed.push(s1.a.title); continue; }
+    if(s1.cnt){ s1.a.reach=s1.p.reach; STATE.audio_history=(STATE.audio_history||[]).concat([{ audio_id:s1.a.id, date:ccStamp(), count:s1.p.reach, by:myName() }]); }
+    if(s1.p.rank!==undefined) s1.a.rank=s1.p.rank;
+    n++; }
+  for(var j=0;j<reps.length;j++){ var rp=reps[j], f=$('cc-p-'+rp.id); if(f&&String(f.value||'').trim()!==''){ var pv=parseLoose(f.value); if(!isNaN(pv)){ rp.reach=pv; n++; try{ await apiPost({ action:'repost_save', id:rp.id, reach:pv }); }catch(e){} } } }
+  var miss=x?ccMissing(x):[];
+  if(x && !failed.length && !miss.length){ try{ localStorage.setItem(ccKey(x),'1'); }catch(e){} }
+  closeModal(false);
+  toast(failed.length?('Could not save: '+failed.join(', ')+' — try again'):(miss.length?((n?'Saved '+n+' · ':'')+'still needed: '+miss.map(function(a){ return a.title; }).join(', ')):(n?('Count check done — '+n+' saved'):'Nothing entered')));
+  paintTabs(); renderView(); loadState(true);
 }
 
 /* ── DELIVERY (phones · tracker · posting board) ── */
