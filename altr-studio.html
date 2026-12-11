@@ -453,6 +453,11 @@ main{color:var(--pg-ink)}
 .ccrow .cch b{font-family:'Space Grotesk',sans-serif;font-size:14.5px}
 .ccrow .cch a{font-size:12px;font-weight:800;color:var(--cy)}
 .promo .n .st{font-size:10.5px;font-weight:700;color:var(--ink3);margin-top:5px;line-height:1.4;cursor:pointer}
+.dgap{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 10px;border-radius:100px;font-size:11px;font-weight:800;cursor:pointer;background:rgba(255,176,32,.16);color:#ffb020;border:1px solid rgba(255,176,32,.45)}
+.dgap.ok{background:rgba(198,255,77,.10);color:var(--lime);border-color:rgba(198,255,77,.3)}
+.dbox{margin:0 0 14px;padding:12px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--s2);font-size:12.5px;line-height:1.55}
+.dbox.bad{border-color:rgba(255,176,32,.55);background:rgba(255,176,32,.08)}
+.dbox b.t{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
 .promo .n .st b{color:var(--ink2)} .promo .n .st:hover{color:var(--ink2)}
 .promo.mini .n .st,.promo.mini .hx{display:none}
 .ghost.hx{font-size:11px;font-weight:800;padding:3px 9px;width:auto;height:auto}
@@ -915,7 +920,8 @@ function audioStats(a){
   var map=postingMap(), cov=0, covT=0, posts=0, seenK={};
   (STATE.accounts||[]).forEach(function(x){ if(String(x.audio||'')!==id || !isActiveAcct(x) || isDown(x.phone)) return; covT++; var r=map[keyOf(x)]; if(r&&cellAt(r.cells,0)==='2') cov++;
     var k=keyOf(x); if(!seenK[k]){ seenK[k]=1; posts+=postsOf(x); } });   // posts our team made on this audio today = filled Post 1–4 slots on its accounts (same rule as the client report)
-  return { cur:cur, gain:cur-base, hist:hist.slice(-20), all:hist, start:(hist.length?hist[0]:null), has:(hist.length>0 || String(a.reach==null?'':a.reach).trim()!==''), posts:posts, rank:(a.rank!==undefined&&a.rank!=='')?parseInt(a.rank,10):null, done:String(a.status||'').toLowerCase()==='done', kind:String(a.kind||'full').toLowerCase(), cov:cov, covT:covT };
+  var rs=(a.start!==undefined && a.start!==null && String(a.start).trim()!=='' && !isNaN(parseInt(a.start,10))) ? { c:parseInt(a.start,10), d:String(a.start_at||''), by:'start' } : null;   // Dec 12: the starting count kept on the promotion row
+  return { cur:cur, gain:cur-base, hist:hist.slice(-20), all:hist, start:(rs||(hist.length?hist[0]:null)), has:(hist.length>0 || String(a.reach==null?'':a.reach).trim()!==''), posts:posts, rank:(a.rank!==undefined&&a.rank!=='')?parseInt(a.rank,10):null, done:String(a.status||'').toLowerCase()==='done', kind:String(a.kind||'full').toLowerCase(), cov:cov, covT:covT };
 }
 function spark(hist){
   if(hist.length<2) return '<svg class="spark" viewBox="0 0 120 36"><line x1="0" y1="30" x2="120" y2="30" stroke="rgba(255,255,255,.1)"/></svg>';
@@ -1243,7 +1249,7 @@ function vPromos(){
 function promoCard(a,s,cls){
   var lead=isLead();
   return '<div class="card promo '+(cls||'s6')+' '+(s.kind==='partial'?'partial':'')+(s.done?' done':' live')+'"><div class="disc"></div><div class="t">'+(s.done?'':'<div class="livebar"><span class="livepill"><i></i>Live</span><span class="eqz"><i></i><i></i><i></i><i></i><i></i></span><span>promoting now</span></div>')+'<b title="'+esc(a.title)+'">'+esc(a.title||('Audio '+a.id))+'</b><small><span class="chip" style="padding:1px 8px">'+(s.kind==='partial'?'Partial':'Full')+'</span>'+(s.done?'<span class="chip" style="background:rgba(198,255,77,.14);color:var(--lime)">✓ achieved</span>':'')+(a.link?'<a href="'+esc(a.link)+'" target="_blank" rel="noopener">open ↗</a>':'')+
-    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' accounts posted today'+(s.posts?' · '+s.posts+' posts':'')+'</span>':(s.done?'':'<span class="cov">0 posted today · no account is set to this audio</span>'))+'</small>'+
+    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' accounts posted today'+(s.posts?' · '+s.posts+' posts':'')+'</span>':(s.done?'':'<span class="cov">0 posted today · no account is set to this audio</span>'))+'</small>'+discChip(a,s)+
     '<div class="row" style="margin-top:8px;gap:8px"><span class="rank'+(s.rank?'':' none')+'" onclick="'+(lead?'editRank(\''+jsq(a.id)+'\')':'')+'" title="US trending position">'+(s.rank?'#'+s.rank+' US':'not charting')+'</span>'+'<button class="ghost hx" onclick="promoHistory(\''+jsq(a.id)+'\')" title="Instagram count, day by day">History</button>'+(lead?'<button class="ghost" onclick="promoMenu(\''+jsq(a.id)+'\',this)">'+IC.dots+'</button>':'')+'</div></div>'+
     spark(s.hist)+promoNum(a,s)+'</div>';
 }
@@ -1278,6 +1284,7 @@ function promoHistory(id){
   var h='<div class="md-h"><h3>'+esc(a.title||('Audio '+a.id))+' — Instagram count</h3><p>'+
     (st?('Started at <b>'+N(st.c)+'</b> on '+esc(ccWhen(st.d))+' · now <b>'+N(s.cur)+'</b> · <b>'+(s.cur-st.c>=0?'+':'')+N(s.cur-st.c)+'</b> since the start.'):'No Instagram count has been entered for this audio yet. The first one becomes its starting number.')+
     (pd.length?(' Our team posted <b>'+N(postsAll)+'</b> on it since '+esc(ccDay(pd[0].d))+'.'):'')+'</p></div><div class="md-b">';
+  h+=discBox(a);
   h+=bigSpark(s.all);
   if(rows.length){
     h+='<table class="hx-t"><tr><th>Day</th><th>Instagram count</th><th>Change</th><th>Checks</th><th>Posts we made</th></tr>'+rows.slice().reverse().map(function(r){
@@ -1287,6 +1294,33 @@ function promoHistory(id){
   h+='</div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Close</button>'+(s.done?'':'<button class="btn pri" onclick="closeModal(false);editCount(\''+jsq(a.id)+'\')">'+(s.has?'Enter a count now':'Enter starting count')+'</button>')+'</div>';
   openModal(h); try{ $('modal').classList.add('wide'); }catch(e){}
 }
+/* ━━ Instagram count vs our posts (Dec 12, Jeth) — from the backend's DISCREPANCY CHECK (state.promo_disc) ━━ */
+function discFor(id){ return (STATE.promo_disc||[]).filter(function(d){ return String(d.id)===String(id); })[0]||null; }
+function discChip(a,s){
+  if(s.done) return ''; var d=discFor(a.id); if(!d) return '';
+  if(d.disc) return '<div><span class="dgap" onclick="promoHistory(\''+jsq(a.id)+'\')" title="Instagram counted fewer reels than our team posted since the start — the client report flags it as a possible Instagram audio bug">Count gap · Instagram '+(d.ig>=0?'+':'')+fmtN(d.ig)+' vs '+fmtN(d.ours)+' posted</span></div>';
+  if(d.ours>=10) return '<div><span class="dgap ok" onclick="promoHistory(\''+jsq(a.id)+'\')" title="Instagram\'s count since the start covers what our team posted">Instagram count matches our posts</span></div>';
+  return '';
+}
+function discBox(a){
+  var d=discFor(a.id), N=function(n){ return Number(n||0).toLocaleString(); }; if(!d) return '';
+  var h='<div class="dbox'+(d.disc?' bad':'')+'"><b class="t">Instagram count vs our posts — since '+esc(ccDay(d.startD))+'</b>'+
+    'Instagram <b>'+(d.ig>=0?'+':'')+N(d.ig)+'</b> reels ('+N(d.start)+' → '+N(d.cur)+(d.when?', counted '+esc(d.when):'')+') · our team <b>'+N(d.ours)+'</b> posts up to that count.';
+  if(d.disc) h+='<br><b style="color:#ffb020">Discrepancy:</b> Instagram counted <b>'+N(d.short)+'</b> fewer reels than our team posted ('+d.pct+'% not counted'+(d.dropped?'; the counter is below the starting number':'')+'). The client report says so and names the likely reason: an Instagram audio bug (the audio page is not registering every reel that uses this sound).';
+  else h+='<br><span class="muted">No discrepancy.</span>';
+  return h+'</div>';
+}
+async function setStart(id){
+  var a=audioById(id); if(!a) return;
+  if(!(String(BE_VER||'')>='2026-12-12-disc')){ toast('Needs the new Studio backend (2026-12-12-disc). Deploy it first.'); return; }
+  var s=audioStats(a), v=await askText('Starting count for "'+a.title+'"', 'The number Instagram showed on the audio page when the promotion started. 2.3K is fine.', s.start?String(s.start.c):'');
+  if(v===null) return; var n=parseLoose(v); if(isNaN(n)){ toast('Enter a number'); return; }
+  var dflt=(s.start&&/^\d{4}-\d{2}-\d{2}/.test(String(s.start.d)))?String(s.start.d).slice(0,10):DATE;
+  var dv=await askText('Day the promotion started', 'yyyy-mm-dd. Leave empty for '+dflt+'.', dflt); if(dv===null) return; dv=String(dv).trim()||dflt;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dv)){ toast('Use yyyy-mm-dd'); return; }
+  a.start=n; a.start_at=dv+' 00:00'; renderView();
+  apiPost({ action:'audio_save', id:a.id, start:n, start_at:dv }).then(function(d){ if(d&&d.error) toast(d.error); else { toast('Starting count saved: '+n.toLocaleString()+' on '+ccDay(dv)); loadState(true); } }).catch(function(){ toast('Save failed'); });
+}
 function audioById(id){ return (STATE.audios||[]).filter(function(a){ return String(a.id)===String(id); })[0]||null; }
 function parseLoose(v){ v=String(v||'').trim().replace(/,/g,''); var m=v.match(/^([\d.]+)\s*([kKmM])?$/); if(!m) return NaN; var n=parseFloat(m[1]); if(m[2]){ n*=(m[2].toLowerCase()==='k'?1e3:1e6); } return Math.round(n); }
 async function editCount(id){ var a=audioById(id); if(!a) return; var s0=audioStats(a); var v=await askText((s0.has?'Reels using "':'Starting count for "')+a.title+'"', (s0.has?'':'This is the first count for this audio, so it is saved as its starting number. ')+'The number Instagram shows on the audio page. 2.3K and 1.2M are fine.', String(a.reach||'')); if(v===null) return; var n=parseLoose(v); if(isNaN(n)){ toast('Enter a number'); return; } a.reach=n; STATE.audio_history=(STATE.audio_history||[]).concat([{ audio_id:a.id, date:ccStamp(), count:n, by:myName() }]); paintTabs(); renderView(); apiPost({ action:'audio_save', id:a.id, reach:n, check:1 }).then(function(d){ if(d&&d.error) toast(d.error); else toast(s0.has?'Saved':'Starting count saved'); }).catch(function(){ toast('Save failed'); }); }
@@ -1294,7 +1328,7 @@ async function editRank(id){ var a=audioById(id); if(!a) return; var v=await ask
 function promoMenu(id, btn){
   closeMenus(); var a=audioById(id); if(!a) return;
   var m=document.createElement('div'); m.className='menu'; m.id='pmenu'; var done=String(a.status||'').toLowerCase()==='done';
-  m.innerHTML='<button onclick="setPromo(\''+jsq(id)+'\',{status:\''+(done?'progress':'done')+'\'})">'+(done?'↺ Back in progress':'✓ Mark achieved')+'</button><button onclick="setPromo(\''+jsq(id)+'\',{kind:\''+(String(a.kind||'full').toLowerCase()==='partial'?'full':'partial')+'\'})">⇄ Switch to '+(String(a.kind||'full').toLowerCase()==='partial'?'Full':'Partial')+'</button><button onclick="renamePromo(\''+jsq(id)+'\')">✎ Rename / link</button>'+(isOwner()?'<button style="color:#ff8fa3" onclick="delPromo(\''+jsq(id)+'\')">Delete</button>':'');
+  m.innerHTML='<button onclick="setPromo(\''+jsq(id)+'\',{status:\''+(done?'progress':'done')+'\'})">'+(done?'↺ Back in progress':'✓ Mark achieved')+'</button><button onclick="setPromo(\''+jsq(id)+'\',{kind:\''+(String(a.kind||'full').toLowerCase()==='partial'?'full':'partial')+'\'})">⇄ Switch to '+(String(a.kind||'full').toLowerCase()==='partial'?'Full':'Partial')+'</button><button onclick="renamePromo(\''+jsq(id)+'\')">✎ Rename / link</button><button onclick="setStart(\''+jsq(id)+'\')">Set starting count</button>'+(isOwner()?'<button style="color:#ff8fa3" onclick="delPromo(\''+jsq(id)+'\')">Delete</button>':'');
   btn.parentNode.style.position='relative'; btn.parentNode.appendChild(m); setTimeout(function(){ document.addEventListener('click', closeMenus, { once:true }); },0);
 }
 function setPromo(id, patch){ var a=audioById(id); if(!a) return; Object.assign(a, patch); renderView(); apiPost(Object.assign({ action:'audio_save', id:id }, patch)).then(function(d){ if(d&&d.error) toast(d.error); else toast('Saved'); }).catch(function(){ toast('Save failed'); }); }
