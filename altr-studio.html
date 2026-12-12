@@ -251,15 +251,15 @@ main{margin-left:var(--sidew);padding:18px 26px 90px;max-width:1500px}
 .fo-tgt{margin-left:auto;text-align:right}
 .fo-bar{display:flex;height:12px;border-radius:100px;overflow:hidden;background:var(--s3);margin:14px 0 12px} .fo-bar i{display:block;height:100%}
 .fo-ls{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:7px 22px}
-.fo-l{display:flex;align-items:baseline;gap:7px;font-size:12.5px;font-weight:700;color:var(--ink2);min-width:0}
-.fo-l .dot{width:10px;height:10px;border-radius:3px;flex:none;align-self:center} .fo-l .t{flex:none} .fo-l b{font-family:'Space Grotesk',sans-serif;font-size:15px;color:var(--ink)} .fo-l .u{font-size:11px;color:var(--ink3)} .fo-l .p{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fo-l{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;font-size:12.5px;font-weight:700;color:var(--ink2);min-width:0}
+.fo-l .dot{width:10px;height:10px;border-radius:3px;flex:none;align-self:center} .fo-l .t{flex:none} .fo-l b{font-family:'Space Grotesk',sans-serif;font-size:15px;color:var(--ink)} .fo-l .u{font-size:11px;color:var(--ink3)} .fo-l .p{font-size:11px;color:var(--ink3)}
 .fo-note{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:11.5px;font-weight:700;color:var(--ink3)} .fo-note b{color:var(--ink2)}
 .fo-t{padding:4px 0;overflow:visible}
 .fo-r{display:grid;grid-template-columns:70px 150px 100px 120px 150px 90px minmax(160px,1fr) 30px;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink2);position:relative}
 .fo-r.fo-hd{border-top:none;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink4)}
 .fo-ph{cursor:pointer;transition:background .12s} .fo-ph:hover{background:rgba(255,255,255,.03)}
 .fo-ph.disconnected,.fo-ph.hold{background:rgba(255,77,109,.035)} .fo-ph.hold{background:rgba(155,150,196,.05)}
-.fo-r .ph{display:flex;align-items:center;gap:6px} .fo-r .ph b{font-family:'Space Grotesk',sans-serif;font-size:14px;color:var(--ink)}
+.fo-r .fo-phn{display:flex;align-items:center;gap:6px} .fo-r .fo-phn b{font-family:'Space Grotesk',sans-serif;font-size:14px;color:var(--ink)}
 .fo-r .car{display:inline-block;color:var(--ink4);font-weight:800;transition:transform .15s} .fo-ph.open .car{transform:rotate(90deg);color:var(--lime)}
 .fo-r .stc{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0} .fo-r .stc .stl{border:none;cursor:pointer;font-family:inherit} .fo-r .stc small{font-size:10.5px;color:var(--ink3);max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fo-r .who{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .fo-r .who i{color:var(--ink4);font-weight:600}
@@ -1581,7 +1581,7 @@ var FO={ f:'all', open:{} };
 var FO_WHY={ done:['Posted','var(--lime)','posted'], left:['Not posted yet · content ready','var(--cy)','not posted yet'], dry:['No content ready','var(--amb)','no content'],
   disc:['Phone disconnected','var(--red)','phone off'], hold:['Phone on hold','#9b96c4','on hold'], acct:['Account not active','#c084fc','account not active'], parked:['Parked · not running','var(--ink4)','parked'] };
 function foData(){
-  var map=postingMap(), src=sourceMap(), seen={}, by={}, T={ total:0, parked:0, inact:0, inactBy:{}, active:0, disc:0, hold:0, issue:0, inplay:0, done:0, posts:0, left:0, dry:0 };
+  var map=postingMap(), src=sourceMap(), seen={}, by={}, T={ total:0, parked:0, inact:0, inactBy:{}, active:0, disc:0, hold:0, issue:0, inplay:0, done:0, posts:0, postsIn:0, left:0, dry:0 };
   var mk=function(ph, p){ return by[ph]||(by[ph]={ p:p||phoneOf(ph)||{ phone:ph }, ph:ph, st:phoneStatus(ph), accts:[], total:0, parked:0, inact:0, active:0, done:0, posts:0, left:0, dry:0, disc:0, hold:0 }); };
   (STATE.phones||[]).forEach(function(p){ mk(String(p.phone), p); });
   (STATE.accounts||[]).forEach(function(a){
@@ -1595,7 +1595,7 @@ function foData(){
       var r=map[k], sr=src[k], n=srcLen(sr);
       x.done=!!(r && cellAt(r.cells,0)==='2'); x.posts=Math.min(4, postsOf(a)); x.ready=sr?countAt(sr.cells,n,2):0;
       o.posts+=x.posts; T.posts+=x.posts;
-      if(o.st!=='disconnected' && o.st!=='hold'){ T.inplay++; if(o.st==='issue') T.issue++; }
+      if(o.st!=='disconnected' && o.st!=='hold'){ T.inplay++; T.postsIn+=x.posts; if(o.st==='issue') T.issue++; }
       if(x.done){ x.why='done'; o.done++; T.done++; }
       else if(o.st==='disconnected'){ x.why='disc'; o.disc++; T.disc++; }
       else if(o.st==='hold'){ x.why='hold'; o.hold++; T.hold++; }
@@ -1616,7 +1616,7 @@ function foView(posterBy){
   var line=function(k,n,sub){ return '<div class="fo-l"><span class="dot" style="background:'+FO_WHY[k][1]+'"></span><span class="t">'+esc(FO_WHY[k][0])+'</span><b>'+N(n)+'</b><span class="u">account'+(n===1?'':'s')+'</span><span class="p">'+sub+'</span></div>'; };
   h+='<div class="card fo-sum"><div class="fo-top"><div><div class="big">'+N(T.posts)+'<small>/ '+N(pot)+' posts</small></div><div class="fo-cap">posted today · '+(pot?Math.round(T.posts/pot*100):0)+'% of every active account × 4</div></div>'+
      '<div class="fo-mid"><b>'+N(T.done)+' / '+N(T.active)+'</b><span>active accounts posted</span></div>'+
-     '<div class="fo-tgt"><b>'+N(T.posts)+' / '+N(tgt)+'</b><span>today\'s target · '+N(T.inplay)+' accounts on phones in play × 4</span></div></div>'+
+     '<div class="fo-tgt"><b>'+N(T.postsIn)+' / '+N(tgt)+'</b><span>today\'s target · '+N(T.inplay)+' accounts on phones in play × 4</span></div></div>'+
      '<div class="fo-bar">'+seg(T.done,'done')+seg(T.left,'left')+seg(T.dry,'dry')+seg(T.disc,'disc')+seg(T.hold,'hold')+'</div>'+
      '<div class="fo-ls">'+line('done',T.done,N(T.posts)+' posts logged')+
        line('left',T.left,N(T.left*4)+' posts missing · phone is up and content is ready')+
@@ -1637,7 +1637,7 @@ function foView(posterBy){
     var why=[]; ['left','dry','disc','hold'].forEach(function(k){ if(o[k]) why.push('<span class="fo-w" style="--c:'+FO_WHY[k][1]+'">'+o[k]+' '+FO_WHY[k][2]+'</span>'); });
     if(o.inact) why.push('<span class="fo-w" style="--c:'+FO_WHY.acct[1]+'">'+o.inact+' '+FO_WHY.acct[2]+'</span>');
     h+='<div class="fo-r fo-ph '+o.st+(FO.open[o.ph]?' open':'')+'" onclick="foToggle(\''+jsq(o.ph)+'\')">'+
-      '<span class="ph"><span class="car">›</span><b>P'+esc(o.ph)+'</b></span>'+
+      '<span class="fo-phn"><span class="car">›</span><b>P'+esc(o.ph)+'</b></span>'+
       '<span class="stc"><button class="stl '+o.st+'" onclick="event.stopPropagation();cyclePhone(\''+jsq(o.ph)+'\')" title="Tap: Connected → Disconnected → Issue">'+esc(lbl)+'</button>'+((o.st==='hold'||o.st==='issue')&&o.p.reason?'<small title="'+esc(o.p.reason)+'">'+esc(o.p.reason)+'</small>':'')+'</span>'+
       '<span class="who">'+(posterBy[o.ph]?esc(posterBy[o.ph]):'<i>no poster</i>')+'</span>'+
       '<span class="num"><b>'+o.active+'</b> active'+(o.total>o.active?'<small> of '+o.total+'</small>':'')+'</span>'+
