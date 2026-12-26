@@ -1767,7 +1767,7 @@ function paintTop(){
    The page that hosts it sets DFD.host = { rows, today, models, groups, admin, vaName, tick, has, act, pw, toast, redraw }.
    Nothing here knows a staff id unless host.vaName is given (Reddit Central only). */
 var DFD=(function(){
-  var S={ model:'', q:'', pw:{}, shut:{} }, POST=['day1','early','earlydm','medium','strong','superstrong','extended','long'];
+  var S={ tab:'', q:'', pw:{}, shut:{} }, POST=['day1','early','earlydm','medium','strong','superstrong','extended','long'];
   var COL={ green:'#639922', yellow:'#D9A300', blue:'#2F9FD0', purple:'#8E5BA8' };
   var GR=[ ['post','Posting phase','Day 1 to Day 7, then Complete'], ['loc','Location Assigned Comments','7 days at most · you can move it to posting earlier'],
            ['nsfw','NSFW Comment Farming','only accounts you tagged'], ['cf','Comment Farming','moves by itself at 50 karma'], ['warm','Warming','1 day, then Comment Farming'],
@@ -1788,6 +1788,12 @@ var DFD=(function(){
   function delta(r, td){ var m=M(r), k=karma(r); if(k==null || m.kp===undefined || m.kp===null || !ymd(m.kd) || dd(m.kd,td)>1) return null; return k-(parseInt(m.kp,10)||0); }
   function parts(v){ return String(v||'').split(/\s*(?:[\/\u2044\u2215\\|&+,;]|\s(?:and|x)\s)\s*/i).map(function(x){ return x.replace(/\s+/g,' ').trim(); }).filter(Boolean); }
   function single(v){ return parts(v).length===1; }   // "Arya & Kaia" is the pair an account was made for — the one model is picked in Location Assigned Comments
+  /* the tabs are the client's sheets: one per model group ("Arya & Kaia" holds Arya and Kaia; Nikki and Layla are on their own).
+     An account sits under the first tab that lists one of its models — a pair like "Arya & Kaia" counts for both. */
+  function tabsOf(){ var T=(api.host && api.host.tabs)?(api.host.tabs()||[]):[]; return T.filter(function(t){ return t && t.n && Array.isArray(t.m) && t.m.length; }); }
+  function tabOf(r, T){ var ps=parts(r.model).map(function(x){ return x.toLowerCase(); }); if(!ps.length) return '__none__';
+    for(var i=0;i<T.length;i++){ var L=T[i].m.map(function(x){ return String(x).trim().toLowerCase(); }); for(var j=0;j<ps.length;j++) if(L.indexOf(ps[j])>=0) return T[i].n; }
+    return '__other__'; }
   function per(r, g){ return (g==='tb'||g==='rec')?0:((r.status==='extended'||r.status==='long')?1:2); }
   function css(){
     if(document.getElementById('dfd-css')) return; var st=document.createElement('style'); st.id='dfd-css';
@@ -1823,7 +1829,11 @@ var DFD=(function(){
   function find(id){ var L=(api.host.rows()||[]); for(var i=0;i<L.length;i++) if(L[i] && String(L[i].id)===String(id)) return L[i]; return null; }
   var api={
     host:null, STATES:STATES,
-    setModel:function(m){ S.model=m; done(); },
+    setTab:function(t){ S.tab=t; done(); },
+    tabsEdit:function(){ var T=tabsOf(); ask('Dashboard tabs', '<p>One tab per line: the tab name, a colon, then its models. An account shows under the first tab that has one of its models.</p><textarea id="dfd-v" spellcheck="false">'+e(T.map(function(t){ return t.n+': '+t.m.join(', '); }).join('\n'))+'</textarea>', 'Save tabs', function(){
+      var out=[], bad=0; document.getElementById('dfd-v').value.split(/\r?\n/).forEach(function(L){ L=L.trim(); if(!L) return; var i=L.indexOf(':'), n=(i>=0?L.slice(0,i):L).trim(), ms=(i>=0?L.slice(i+1):L).split(',').map(function(x){ return x.trim(); }).filter(Boolean); if(!n || !ms.length){ bad++; return; } out.push({ n:n, m:ms }); });
+      if(bad) return err('Each line needs a name and at least one model, like  Arya & Kaia: Arya, Kaia'); if(!out.length) return err('Add at least one tab.');
+      act('tabs', null, out, 'Tabs saved'); }); },
     setQ:function(v){ S.q=String(v||''); done(); var el=document.getElementById('dfd-q'); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(_e){} } },
     fold:function(g){ S.shut[g]=!S.shut[g]; done(); },
     model:function(id, v){ act('model', id, v, v?'Model set — the state is being assigned':'Model cleared'); },
@@ -1847,12 +1857,14 @@ var DFD=(function(){
       var mset={}, models=[], addM=function(m){ m=String(m||'').trim(); if(m && !mset[m.toLowerCase()]){ mset[m.toLowerCase()]=1; models.push(m); } };
       (H.models()||[]).forEach(function(m){ parts(m).forEach(addM); });
       all.forEach(function(r){ parts(r.model).forEach(addM); });
-      var chipSet={}, chips=[]; all.forEach(function(r){ var m=String(r.model||'').trim(); if(!m) return; var k=m.toLowerCase(); if(!chipSet[k]){ chipSet[k]={ n:m, c:0 }; chips.push(chipSet[k]); } chipSet[k].c++; });
-      chips.sort(function(a,b){ return (single(b.n)-single(a.n)) || b.c-a.c || a.n.localeCompare(b.n); });
-      var inM=function(r){ var m=String(r.model||'').trim(); return !S.model || (S.model==='__none__'?!m:m.toLowerCase()===S.model.toLowerCase()); };
+      var T=tabsOf(), tb={}, tcount={}; all.forEach(function(r){ var k=tabOf(r,T); tb[r.id]=k; tcount[k]=(tcount[k]||0)+1; });
+      if(S.tab && S.tab!=='__none__' && S.tab!=='__other__' && !T.some(function(t){ return t.n===S.tab; })) S.tab='';
+      var tabName=function(k){ return k==='__none__'?'No model yet':(k==='__other__'?'Other models':k); };
+      var optsFor=function(r){ var k=tb[r.id], t=null; for(var i=0;i<T.length;i++) if(T[i].n===k) t=T[i]; if(!t) return models; var L=t.m.slice(), seen={}; L.forEach(function(x){ seen[String(x).toLowerCase()]=1; }); parts(r.model).forEach(function(x){ if(!seen[x.toLowerCase()]){ seen[x.toLowerCase()]=1; L.push(x); } }); return L; };
+      var inM=function(r){ return !S.tab || tb[r.id]===S.tab; };
       var rows=all.filter(inM), ql=S.q.trim().toLowerCase(), list=ql?rows.filter(function(r){ return String(r.handle||'').toLowerCase().indexOf(ql)>=0 || String(M(r).state||'').toLowerCase().indexOf(ql)>=0 || String(M(r).dn||'').toLowerCase().indexOf(ql)>=0; }):rows;
       var cnt={}, due=0, dn=0, byM={}; GR.forEach(function(g){ cnt[g[0]]=0; });
-      rows.forEach(function(r){ var g=grp(r); cnt[g]++; var p=per(r,g); if(!p) return; var d=Math.min(p,(H.tick(r,1)?1:0)+(H.tick(r,2)?1:0)); due+=p; dn+=d; var mk=String(r.model||'').trim()||'No model yet', o=byM[mk]||(byM[mk]={ due:0, dn:0 }); o.due+=p; o.dn+=d; });
+      rows.forEach(function(r){ var g=grp(r); cnt[g]++; var p=per(r,g); if(!p) return; var d=Math.min(p,(H.tick(r,1)?1:0)+(H.tick(r,2)?1:0)); due+=p; dn+=d; var mk=tabName(tb[r.id]), o=byM[mk]||(byM[mk]={ due:0, dn:0 }); o.due+=p; o.dn+=d; });
       var need=rows.filter(function(r){ return grp(r)==='loc' && !single(r.model); }).length;
       var newLoc=rows.filter(function(r){ return grp(r)==='loc' && since(r)===td; }).length;
       var last=rows.filter(function(r){ return grp(r)==='loc' && dayOf(r,'loc',td).n>=7; }).length;
@@ -1862,9 +1874,11 @@ var DFD=(function(){
       var h='<div class="dfd"><div class="dfd-h"><div style="flex:1;min-width:240px"><h2>Dashboard</h2><p>Every account in the flow, by phase. Karma comes from the daily reading; 50 karma moves an account to Location Assigned Comments; a model there gets the most populated free state; the two sessions tick as the team works and clear at the end of the shift.</p></div>'+
         '<input class="dfd-in" id="dfd-q" type="search" placeholder="Search username, state, name" value="'+e(S.q)+'" oninput="DFD.setQ(this.value)" style="width:220px" aria-label="Search accounts">'+
         (admin&&H.canBulk?'<button class="dfd-b" onclick="DFD.bulk()">Paste passwords</button><button class="dfd-b" onclick="DFD.run()" title="Apply the automatic moves now instead of waiting for the next refresh">Run the rules now</button>':'')+'</div>';
-      h+='<div class="dfd-chips"><button class="dfd-b'+(!S.model?' on':'')+'" onclick="DFD.setModel(\'\')">All models · '+all.length+'</button>'+
-        chips.map(function(c){ return '<button class="dfd-b'+(S.model.toLowerCase()===c.n.toLowerCase()?' on':'')+'" onclick="DFD.setModel(\''+q(c.n)+'\')">'+e(c.n)+' · '+c.c+'</button>'; }).join('')+
-        '<button class="dfd-b'+(S.model==='__none__'?' on':'')+'" onclick="DFD.setModel(\'__none__\')">No model yet · '+all.filter(function(r){ return !String(r.model||'').trim(); }).length+'</button></div>';
+      h+='<div class="dfd-chips"><button class="dfd-b'+(!S.tab?' on':'')+'" onclick="DFD.setTab(\'\')">All · '+all.length+'</button>'+
+        T.map(function(t){ return '<button class="dfd-b'+(S.tab===t.n?' on':'')+'" onclick="DFD.setTab(\''+q(t.n)+'\')">'+e(t.n)+' · '+(tcount[t.n]||0)+'</button>'; }).join('')+
+        (tcount.__other__?'<button class="dfd-b'+(S.tab==='__other__'?' on':'')+'" onclick="DFD.setTab(\'__other__\')">Other models · '+tcount.__other__+'</button>':'')+
+        (tcount.__none__?'<button class="dfd-b'+(S.tab==='__none__'?' on':'')+'" onclick="DFD.setTab(\'__none__\')">No model yet · '+tcount.__none__+'</button>':'')+
+        (admin?'<button class="dfd-b xs" onclick="DFD.tabsEdit()" title="Which models share a tab">Edit tabs</button>':'')+'</div>';
       h+='<div class="dfd-k"><div><span>Warming</span><b>'+cnt.warm+'</b><em>1 day</em></div><div><span>Comment farming</span><b>'+cnt.cf+(cnt.nsfw?' <i>+ '+cnt.nsfw+' NSFW</i>':'')+'</b><em>until 50 karma</em></div>'+
         '<div><span>Location comments</span><b>'+cnt.loc+'</b><em>'+(need?need+' need a model':(cnt.loc?'all have a model':'none right now'))+'</em></div><div><span>Posting</span><b>'+cnt.post+'</b><em>'+comp+' complete</em></div>'+
         '<div><span>Sessions this shift</span><b>'+dn+' <i>/ '+due+'</i></b><em>'+(due?Math.round(dn/due*100):0)+'% done</em></div></div>';
@@ -1875,7 +1889,7 @@ var DFD=(function(){
       if(cnt.tb) pills.push('<span class="dfd-p b">'+cnt.tb+' temporary ban'+(cnt.tb===1?'':'s')+'</span>');
       if(cnt.rec) pills.push('<span class="dfd-p b">'+cnt.rec+' in spam recovery</span>');
       if(nopw) pills.push('<span class="dfd-p n">'+nopw+' without a password on file</span>');
-      var mk=Object.keys(byM).sort(function(a,b){ return (a==='No model yet')-(b==='No model yet') || a.localeCompare(b); });
+      var mk=T.map(function(t){ return t.n; }).concat(['Other models','No model yet']).filter(function(k){ return !!byM[k]; });
       h+='<div class="dfd-c"><h4>'+(pills.length?'Needs attention':'Nothing needs attention right now')+'</h4>'+pills.join('')+
         (mk.length?'<div style="margin-top:'+(pills.length?'4':'0')+'px">'+mk.map(function(k){ var o=byM[k]; return '<span class="dfd-p '+(o.due&&o.dn>=o.due?'g':'n')+'">'+e(k)+' · '+o.dn+' / '+o.due+' sessions</span>'; }).join('')+'</div>':'')+'</div>';
       var cols=['Day','Username','Password','State','Model'].concat(names?['VA']:[]).concat(['1st','2nd','Karma','Followers','Name','Email','']);
@@ -1892,7 +1906,7 @@ var DFD=(function(){
           var pwCell=!H.pw?'<span class="m">—</span>':(pwShown?'<span class="dfd-mono">'+e(S.pw[r.id]||'(empty)')+'</span> <button class="dfd-b xs" onclick="DFD.pwCopy(\''+id+'\')">Copy</button> <button class="dfd-b xs" onclick="DFD.pw(\''+id+'\')">Hide</button>'
             :(has?'<span class="dfd-mono" aria-label="hidden">••••••••</span> <button class="dfd-b xs" onclick="DFD.pw(\''+id+'\')">Show</button>':'<span class="m">none</span>')+(H.canPw?' <button class="dfd-b xs" onclick="DFD.pwEdit(\''+id+'\')">'+(has?'Edit':'Add')+'</button>':''));
           var one=single(mdl);
-          var mdlCell=(g==='loc'||g==='post'||g==='nsfw')?'<select class="dfd-sel'+(g==='loc'&&!one?' need':'')+'" onchange="DFD.model(\''+id+'\',this.value)" aria-label="Model for '+e(r.handle)+'">'+(one?'':'<option value="" selected>'+(mdl?'Pick one · '+e(mdl):'Pick a model')+'</option>')+models.map(function(x){ return '<option'+(one&&x.toLowerCase()===mdl.toLowerCase()?' selected':'')+'>'+e(x)+'</option>'; }).join('')+'</select>':(mdl?e(mdl):'<span class="m">—</span>');
+          var mdlCell=(g==='loc'||g==='post'||g==='nsfw')?'<select class="dfd-sel'+(g==='loc'&&!one?' need':'')+'" onchange="DFD.model(\''+id+'\',this.value)" aria-label="Model for '+e(r.handle)+'">'+(one?'':'<option value="" selected>'+(mdl?'Pick one · '+e(mdl):'Pick a model')+'</option>')+optsFor(r).map(function(x){ return '<option'+(one&&x.toLowerCase()===mdl.toLowerCase()?' selected':'')+'>'+e(x)+'</option>'; }).join('')+'</select>':(mdl?e(mdl):'<span class="m">—</span>');
           var stCell=(g==='loc'||g==='post')?(m.state?'<span class="dfd-lk" onclick="DFD.state(\''+id+'\')" title="Change the state">'+e(m.state)+'</span>':(one?'<span class="dfd-lk m" onclick="DFD.state(\''+id+'\')">assigning…</span>':'<span class="m">after the model</span>')):(m.state?e(m.state):'');
           var mv=(g==='loc')?'<button class="dfd-b xs go" '+(one?'':'disabled title="Pick the model first"')+' onclick="DFD.move(\''+id+'\')">To posting</button>':(g==='nsfw'?'<button class="dfd-b xs go" onclick="DFD.move(\''+id+'\')">To posting</button>':(g==='cf'?'<button class="dfd-b xs" onclick="DFD.nsfw(\''+id+'\')" title="Optional: NSFW Comment Farming before posting">NSFW</button>':''));
           var tk=function(n){ return p>=n?'<span class="dfd-ck'+(H.tick(r,n)?' y':'')+'" title="'+(H.tick(r,n)?'Done':'Not done yet')+'"></span>':'<span class="m">—</span>'; };
@@ -1918,6 +1932,8 @@ var DFD=(function(){
 /* ── Dashboard host (Dec 26): Reddit Central feeds the shared DFD block. Admin only; the Altz base; ladder accounts. ── */
 var DF_BASE='Reddit', DF_HAS={}, DF_HAS_AT=0, DF_HAS_BUSY=false;
 var DF_GROUPS=[{k:'green',n:'Green',t:'sfw',subs:['r/musicsuggestions','r/ThriftStorehauls','r/hygiene','r/horror']},{k:'yellow',n:'Yellow',t:'sfw',subs:['r/Modern_Family','r/TeenWolf','r/NoStupidQuestions','r/brooklynninenine','r/Marvel']},{k:'blue',n:'Blue',t:'nsfw',subs:[]},{k:'purple',n:'Purple',t:'nsfw',subs:[]}];
+var DF_TABS=[{n:'Arya & Kaia',m:['Arya','Kaia']},{n:'Stella & Capri',m:['Stella','Capri']},{n:'Nikki',m:['Nikki']},{n:'Layla',m:['Layla']}];   // the client's sheets: one tab per model group
+function dfTabs(){ return (Array.isArray(CFG.dash_tabs) && CFG.dash_tabs.length)?CFG.dash_tabs:DF_TABS; }
 function dfNew(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26a'); }
 function dfRows(){ return (ALL[DF_BASE]||[]).filter(function(r){ return r && !isSX(r) && !isST(r); }); }
 function dfModels(){ var out=[], seen={}; (modelsAllowed(DF_BASE)||[]).forEach(function(m){ String(m||'').split(/\s*(?:[\/\u2044\u2215\\|&+,;]|\s(?:and|x)\s)\s*/i).forEach(function(x){ x=x.replace(/\s+/g,' ').trim(); if(x && !seen[x.toLowerCase()]){ seen[x.toLowerCase()]=1; out.push(x); } }); }); return out; }
@@ -1940,20 +1956,22 @@ async function dfAct(kind, id, val){
     if(kind==='pw'){ d=await apiPost({ action:'rc_pw_set', by:USER.id, id:id, pw:val }); if(d && d.ok) DF_HAS[id]=1; return R(d); }
     if(kind==='pwbulk'){ d=await apiPost({ action:'rc_pw_bulk', by:USER.id, text:val }); if(d && d.ok){ await dfHasLoad(true); return { ok:true, msg:d.saved+' password'+(d.saved===1?'':'s')+' saved'+((d.not_found&&d.not_found.length)?' · '+d.not_found.length+' username'+(d.not_found.length===1?'':'s')+' not found: '+d.not_found.slice(0,6).join(', ')+(d.not_found.length>6?'…':''):'') }; } return R(d); }
     if(kind==='group'){ d=await cfgWrite(function(c){ var G=JSON.parse(JSON.stringify((Array.isArray(c.cf_groups)&&c.cf_groups.length)?c.cf_groups:dfGroups())); G.forEach(function(g){ if(g.k===id) g.subs=val; }); c.cf_groups=G; }); return R(d); }
+    if(kind==='tabs'){ if(!(BE_BUILD && BE_BUILD>='rc-2026-12-26b')) return { ok:false, msg:'Saving tabs needs the backend rc-2026-12-26b.' }; d=await cfgWrite(function(c){ c.dash_tabs=val; }); return R(d); }
     if(kind==='run'){ d=await api({ action:'rc_flow_run', by:USER.id }); if(d && d.ok){ await loadAll(true); return { ok:true, msg:d.off?'The automatic moves are paused (df_off).':((d.moved||0)+' account'+(d.moved===1?'':'s')+' moved') }; } return R(d); }
   }catch(e){ return { ok:false, msg:'Could not reach the server — try again.' }; }
   return { ok:false };
 }
 function vDash(){
   if(!isAdmin()) return '<div class="card empty">The dashboard is for the admin.</div>';
-  if(!dfNew()) return '<div class="card empty">The dashboard needs the Reddit Central backend <b>rc-2026-12-26a</b>'+(BE_BUILD?' — the live one is '+esc(BE_BUILD):'')+'. It opens by itself once that is deployed.</div>';
   if(!ALL[DF_BASE]) return '<div class="card empty">Loading the accounts…</div>';
-  dfHasLoad(false);
-  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, admin:true, canBulk:true, canPw:true,
-    vaName:function(r){ return vaName(worksFor(r)); }, tick:dfTick, has:function(id){ return !!DF_HAS[id]; },
-    pw:async function(id){ try{ var d=await apiPost({ action:'rc_pw_get', by:USER.id, id:id }); return (d && d.ok)?String(d.pw||''):null; }catch(e){ return null; } },
-    act:dfAct, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };
-  return DFD.render();
+  var live=dfNew(), wait='This starts working once the backend rc-2026-12-26b is deployed.';
+  if(live) dfHasLoad(false);
+  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, admin:true, canBulk:live, canPw:live,
+    vaName:function(r){ return vaName(worksFor(r)); }, tick:dfTick, has:function(id){ return live?!!DF_HAS[id]:true; },
+    pw:live?(async function(id){ try{ var d=await apiPost({ action:'rc_pw_get', by:USER.id, id:id }); return (d && d.ok)?String(d.pw||''):null; }catch(e){ return null; } }):null,
+    act:live?dfAct:function(){ return Promise.resolve({ ok:false, msg:wait }); }, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };
+  /* before the backend is live the dashboard is a look at the real accounts: nothing moves, nothing can be changed */
+  return (live?'':'<div class="note i" style="margin:0 0 12px">Preview with your real accounts. The automatic moves, the model picks, the states and the passwords start once the backend <b>rc-2026-12-26b</b> is deployed'+(BE_BUILD?' (live now: '+esc(BE_BUILD)+')':'')+'.</div>')+DFD.render();
 }
 
 function tabsFor(){
