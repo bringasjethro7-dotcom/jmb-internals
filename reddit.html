@@ -1788,12 +1788,31 @@ var DFD=(function(){
   function delta(r, td){ var m=M(r), k=karma(r); if(k==null || m.kp===undefined || m.kp===null || !ymd(m.kd) || dd(m.kd,td)>1) return null; return k-(parseInt(m.kp,10)||0); }
   function parts(v){ return String(v||'').split(/\s*(?:[\/\u2044\u2215\\|&+,;]|\s(?:and|x)\s)\s*/i).map(function(x){ return x.replace(/\s+/g,' ').trim(); }).filter(Boolean); }
   function single(v){ return parts(v).length===1; }   // "Arya & Kaia" is the pair an account was made for — the one model is picked in Location Assigned Comments
-  /* the tabs are the client's sheets: one per model group ("Arya & Kaia" holds Arya and Kaia; Nikki and Layla are on their own).
-     An account sits under the first tab that lists one of its models — a pair like "Arya & Kaia" counts for both. */
+  /* The tabs are the client's sheets — one per team: "Arya & Kaia", "Arya & Kaia 2" (the accounts made as "Jade & Arya"),
+     "Stella & Capri", "Izzy & Layla", "Nikki". A tab lists the model values that belong to it. An account made for the pair
+     sits in that pair's tab. Once it carries ONE model ("Arya") it stays with its team: the pair it was made for when that is
+     known (meta.pair), else the tab where the person working it has their other accounts — "Arya" exists in two teams. */
   function tabsOf(){ var T=(api.host && api.host.tabs)?(api.host.tabs()||[]):[]; return T.filter(function(t){ return t && t.n && Array.isArray(t.m) && t.m.length; }); }
-  function tabOf(r, T){ var ps=parts(r.model).map(function(x){ return x.toLowerCase(); }); if(!ps.length) return '__none__';
-    for(var i=0;i<T.length;i++){ var L=T[i].m.map(function(x){ return String(x).trim().toLowerCase(); }); for(var j=0;j<ps.length;j++) if(L.indexOf(ps[j])>=0) return T[i].n; }
-    return '__other__'; }
+  function norm(v){ return parts(v).map(function(x){ return x.toLowerCase(); }).sort().join('|'); }
+  function tabMap(all, T, H){
+    var tb={}, ex={}, own={}, pend=[];
+    T.forEach(function(t){ t.m.forEach(function(x){ var k=norm(x); if(k && !ex[k]) ex[k]=t.n; }); });
+    all.forEach(function(r){
+      if(typeof r.tb==='string' && r.tb){ tb[r.id]=r.tb; return; }
+      var km=norm(r.model); if(!km){ tb[r.id]='__none__'; return; }
+      var hit=ex[norm(M(r).pair)]||ex[km];
+      if(!hit){ pend.push(r); return; }
+      tb[r.id]=hit; if(H.owner){ var o=H.owner(r); if(o){ own[o]=own[o]||{}; own[o][hit]=(own[o][hit]||0)+1; } }
+    });
+    pend.forEach(function(r){
+      var ps=parts(r.model).map(function(x){ return x.toLowerCase(); }), cand=[];
+      T.forEach(function(t){ if(t.m.some(function(x){ var qq=parts(x).map(function(y){ return y.toLowerCase(); }); return ps.some(function(pp){ return qq.indexOf(pp)>=0; }); })) cand.push(t.n); });
+      if(!cand.length){ var bt='', bc=0, oo=H.owner?H.owner(r):''; if(oo && own[oo]) for(var nn in own[oo]) if(own[oo][nn]>bc){ bc=own[oo][nn]; bt=nn; } tb[r.id]=bt||'__other__'; return; }   // a model no team lists (Taylor): with the team of the person working it
+      if(cand.length===1 || !H.owner){ tb[r.id]=cand[0]; return; }
+      var o=H.owner(r), best=cand[0], bn=-1; cand.forEach(function(n){ var c=(own[o]||{})[n]||0; if(c>bn){ bn=c; best=n; } }); tb[r.id]=best;
+    });
+    return tb;
+  }
   function per(r, g){ return (g==='tb'||g==='rec')?0:((r.status==='extended'||r.status==='long')?1:2); }
   function css(){
     if(document.getElementById('dfd-css')) return; var st=document.createElement('style'); st.id='dfd-css';
@@ -1830,9 +1849,9 @@ var DFD=(function(){
   var api={
     host:null, STATES:STATES,
     setTab:function(t){ S.tab=t; done(); },
-    tabsEdit:function(){ var T=tabsOf(); ask('Dashboard tabs', '<p>One tab per line: the tab name, a colon, then its models. An account shows under the first tab that has one of its models.</p><textarea id="dfd-v" spellcheck="false">'+e(T.map(function(t){ return t.n+': '+t.m.join(', '); }).join('\n'))+'</textarea>', 'Save tabs', function(){
+    tabsEdit:function(){ var T=tabsOf(); ask('Dashboard tabs', '<p>One tab per line: the tab name, a colon, then the model values that belong to it, separated by commas. A pair like <b>Jade &amp; Arya</b> is one value.</p><textarea id="dfd-v" spellcheck="false">'+e(T.map(function(t){ return t.n+': '+t.m.join(', '); }).join('\n'))+'</textarea>', 'Save tabs', function(){
       var out=[], bad=0; document.getElementById('dfd-v').value.split(/\r?\n/).forEach(function(L){ L=L.trim(); if(!L) return; var i=L.indexOf(':'), n=(i>=0?L.slice(0,i):L).trim(), ms=(i>=0?L.slice(i+1):L).split(',').map(function(x){ return x.trim(); }).filter(Boolean); if(!n || !ms.length){ bad++; return; } out.push({ n:n, m:ms }); });
-      if(bad) return err('Each line needs a name and at least one model, like  Arya & Kaia: Arya, Kaia'); if(!out.length) return err('Add at least one tab.');
+      if(bad) return err('Each line needs a name and at least one model, like  Nikki: Nikki'); if(!out.length) return err('Add at least one tab.');
       act('tabs', null, out, 'Tabs saved'); }); },
     setQ:function(v){ S.q=String(v||''); done(); var el=document.getElementById('dfd-q'); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(_e){} } },
     fold:function(g){ S.shut[g]=!S.shut[g]; done(); },
@@ -1857,10 +1876,11 @@ var DFD=(function(){
       var mset={}, models=[], addM=function(m){ m=String(m||'').trim(); if(m && !mset[m.toLowerCase()]){ mset[m.toLowerCase()]=1; models.push(m); } };
       (H.models()||[]).forEach(function(m){ parts(m).forEach(addM); });
       all.forEach(function(r){ parts(r.model).forEach(addM); });
-      var T=tabsOf(), tb={}, tcount={}; all.forEach(function(r){ var k=tabOf(r,T); tb[r.id]=k; tcount[k]=(tcount[k]||0)+1; });
+      var T=tabsOf(), tb=tabMap(all, T, H), tcount={}; all.forEach(function(r){ var k=tb[r.id]; tcount[k]=(tcount[k]||0)+1; });
       if(S.tab && S.tab!=='__none__' && S.tab!=='__other__' && !T.some(function(t){ return t.n===S.tab; })) S.tab='';
       var tabName=function(k){ return k==='__none__'?'No model yet':(k==='__other__'?'Other models':k); };
-      var optsFor=function(r){ var k=tb[r.id], t=null; for(var i=0;i<T.length;i++) if(T[i].n===k) t=T[i]; if(!t) return models; var L=t.m.slice(), seen={}; L.forEach(function(x){ seen[String(x).toLowerCase()]=1; }); parts(r.model).forEach(function(x){ if(!seen[x.toLowerCase()]){ seen[x.toLowerCase()]=1; L.push(x); } }); return L; };
+      var optsFor=function(r){ var k=tb[r.id], t=null, L=[], seen={}, add=function(x){ var l=String(x).toLowerCase(); if(x && !seen[l]){ seen[l]=1; L.push(x); } }; for(var i=0;i<T.length;i++) if(T[i].n===k) t=T[i];
+        if(t) t.m.forEach(function(x){ parts(x).forEach(add); }); parts(r.model).forEach(add); models.forEach(add); return L; };   // the team's own models first, then every other one
       var inM=function(r){ return !S.tab || tb[r.id]===S.tab; };
       var rows=all.filter(inM), ql=S.q.trim().toLowerCase(), list=ql?rows.filter(function(r){ return String(r.handle||'').toLowerCase().indexOf(ql)>=0 || String(M(r).state||'').toLowerCase().indexOf(ql)>=0 || String(M(r).dn||'').toLowerCase().indexOf(ql)>=0; }):rows;
       var cnt={}, due=0, dn=0, byM={}; GR.forEach(function(g){ cnt[g[0]]=0; });
@@ -1932,8 +1952,9 @@ var DFD=(function(){
 /* ── Dashboard host (Dec 26): Reddit Central feeds the shared DFD block. Admin only; the Altz base; ladder accounts. ── */
 var DF_BASE='Reddit', DF_HAS={}, DF_HAS_AT=0, DF_HAS_BUSY=false;
 var DF_GROUPS=[{k:'green',n:'Green',t:'sfw',subs:['r/musicsuggestions','r/ThriftStorehauls','r/hygiene','r/horror']},{k:'yellow',n:'Yellow',t:'sfw',subs:['r/Modern_Family','r/TeenWolf','r/NoStupidQuestions','r/brooklynninenine','r/Marvel']},{k:'blue',n:'Blue',t:'nsfw',subs:[]},{k:'purple',n:'Purple',t:'nsfw',subs:[]}];
-var DF_TABS=[{n:'Arya & Kaia',m:['Arya','Kaia']},{n:'Stella & Capri',m:['Stella','Capri']},{n:'Nikki',m:['Nikki']},{n:'Layla',m:['Layla']}];   // the client's sheets: one tab per model group
-function dfTabs(){ return (Array.isArray(CFG.dash_tabs) && CFG.dash_tabs.length)?CFG.dash_tabs:DF_TABS; }
+var DF_TABS=[{n:'Arya & Kaia',m:['Arya & Kaia']},{n:'Arya & Kaia 2',m:['Jade & Arya']},{n:'Stella & Capri',m:['Capri/Stella']},{n:'Izzy & Layla',m:['Izzy/Layla']},{n:'Nikki',m:['Nikki']}];   // the client's sheets: one tab per model group
+function dfTabs(){ return (dfTabsLive() && Array.isArray(CFG.dash_tabs) && CFG.dash_tabs.length)?CFG.dash_tabs:DF_TABS; }
+function dfTabsLive(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26c'); }   // 26b kept an older default (tabs by single model) — the saved list counts from 26c
 function dfNew(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26a'); }
 function dfRows(){ return (ALL[DF_BASE]||[]).filter(function(r){ return r && !isSX(r) && !isST(r); }); }
 function dfModels(){ var out=[], seen={}; (modelsAllowed(DF_BASE)||[]).forEach(function(m){ String(m||'').split(/\s*(?:[\/\u2044\u2215\\|&+,;]|\s(?:and|x)\s)\s*/i).forEach(function(x){ x=x.replace(/\s+/g,' ').trim(); if(x && !seen[x.toLowerCase()]){ seen[x.toLowerCase()]=1; out.push(x); } }); }); return out; }
@@ -1956,7 +1977,7 @@ async function dfAct(kind, id, val){
     if(kind==='pw'){ d=await apiPost({ action:'rc_pw_set', by:USER.id, id:id, pw:val }); if(d && d.ok) DF_HAS[id]=1; return R(d); }
     if(kind==='pwbulk'){ d=await apiPost({ action:'rc_pw_bulk', by:USER.id, text:val }); if(d && d.ok){ await dfHasLoad(true); return { ok:true, msg:d.saved+' password'+(d.saved===1?'':'s')+' saved'+((d.not_found&&d.not_found.length)?' · '+d.not_found.length+' username'+(d.not_found.length===1?'':'s')+' not found: '+d.not_found.slice(0,6).join(', ')+(d.not_found.length>6?'…':''):'') }; } return R(d); }
     if(kind==='group'){ d=await cfgWrite(function(c){ var G=JSON.parse(JSON.stringify((Array.isArray(c.cf_groups)&&c.cf_groups.length)?c.cf_groups:dfGroups())); G.forEach(function(g){ if(g.k===id) g.subs=val; }); c.cf_groups=G; }); return R(d); }
-    if(kind==='tabs'){ if(!(BE_BUILD && BE_BUILD>='rc-2026-12-26b')) return { ok:false, msg:'Saving tabs needs the backend rc-2026-12-26b.' }; d=await cfgWrite(function(c){ c.dash_tabs=val; }); return R(d); }
+    if(kind==='tabs'){ if(!dfTabsLive()) return { ok:false, msg:'Saving tabs needs the backend rc-2026-12-26c.' }; d=await cfgWrite(function(c){ c.dash_tabs=val; }); return R(d); }
     if(kind==='run'){ d=await api({ action:'rc_flow_run', by:USER.id }); if(d && d.ok){ await loadAll(true); return { ok:true, msg:d.off?'The automatic moves are paused (df_off).':((d.moved||0)+' account'+(d.moved===1?'':'s')+' moved') }; } return R(d); }
   }catch(e){ return { ok:false, msg:'Could not reach the server — try again.' }; }
   return { ok:false };
@@ -1966,7 +1987,7 @@ function vDash(){
   if(!ALL[DF_BASE]) return '<div class="card empty">Loading the accounts…</div>';
   var live=dfNew(), wait='This starts working once the backend rc-2026-12-26b is deployed.';
   if(live) dfHasLoad(false);
-  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, admin:true, canBulk:live, canPw:live,
+  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, owner:function(r){ return owner(r); }, admin:true, canBulk:live, canPw:live,
     vaName:function(r){ return vaName(worksFor(r)); }, tick:dfTick, has:function(id){ return live?!!DF_HAS[id]:true; },
     pw:live?(async function(id){ try{ var d=await apiPost({ action:'rc_pw_get', by:USER.id, id:id }); return (d && d.ok)?String(d.pw||''):null; }catch(e){ return null; } }):null,
     act:live?dfAct:function(){ return Promise.resolve({ ok:false, msg:wait }); }, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };
