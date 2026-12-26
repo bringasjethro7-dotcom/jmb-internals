@@ -2978,6 +2978,8 @@ var DFD=(function(){
     model:function(id, v){ act('model', id, v, v?'Model set — the state is being assigned':'Model cleared'); },
     move:function(id){ var r=find(id); if(!r) return; ask('Move '+e(r.handle)+' to Day 1 Posting?', '<p>It starts posting on its next session. This is the move you would otherwise make in the sheet.</p>', 'Move to posting', function(){ act('move', id, null, r.handle+' → Day 1 Posting'); }); },
     nsfw:function(id){ var r=find(id); if(!r) return; ask('Tag '+e(r.handle)+' for NSFW Comment Farming?', '<p>It leaves Comment Farming and gets a blue or purple subreddit list. It moves to posting only when you move it.</p>', 'Tag as NSFW', function(){ act('nsfw', id, null, r.handle+' → NSFW Comment Farming'); }); },
+    text:function(id, kind){ var r=find(id); if(!r) return; var L={ bio:['Bio','bio','The bio on the profile'], ppost:['Profile post','ppost','The post pinned on the profile'], link:['Link','plink','The link on the profile'] }[kind]; if(!L) return;
+      ask(L[0]+' · '+e(r.handle), '<textarea id="dfd-v" maxlength="500" spellcheck="false" style="min-height:90px;font-family:inherit;font-size:13px" placeholder="'+L[2]+'">'+e(M(r)[L[1]]||'')+'</textarea>', 'Save', function(){ act(kind, id, document.getElementById('dfd-v').value.trim(), L[0]+' saved'); }); },
     name:function(id){ var r=find(id); if(!r) return; ask('Display name · '+e(r.handle), '<input type="text" id="dfd-v" maxlength="60" value="'+e(M(r).dn||'')+'" placeholder="The name shown on the profile">', 'Save', function(){ act('name', id, document.getElementById('dfd-v').value.trim(), 'Name saved'); }); },
     state:function(id){ var r=find(id); if(!r) return; var cur=String(M(r).state||''); ask('State · '+e(r.handle), '<p>The tool picks the most populated state this model is not using. Change it only to match what is already on the account.</p><select id="dfd-v"><option value="">(none)</option>'+(cur && STATES.indexOf(cur)<0?'<option selected>'+e(cur)+'</option>':'')+STATES.map(function(s){ return '<option'+(s===cur?' selected':'')+'>'+e(s)+'</option>'; }).join('')+'</select>', 'Save', function(){ act('state', id, document.getElementById('dfd-v').value, 'State saved'); }); },
     pw:function(id){
@@ -3036,7 +3038,8 @@ var DFD=(function(){
       var mk=T.map(function(t){ return t.n; }).concat(['Other models','No model yet']).filter(function(k){ return !!byM[k]; });
       h+='<div class="dfd-c"><h4>'+(pills.length?'Needs attention':'Nothing needs attention right now')+'</h4>'+pills.join('')+
         (mk.length?'<div style="margin-top:'+(pills.length?'4':'0')+'px">'+mk.map(function(k){ var o=byM[k]; return '<span class="dfd-p '+(o.due&&o.dn>=o.due?'g':'n')+'">'+e(k)+' · '+o.dn+' / '+o.due+' sessions</span>'; }).join('')+'</div>':'')+'</div>';
-      var cols=['Day','Username','Password','State','Model'].concat(names?['VA']:[]).concat(['1st','2nd','Karma','Followers','Name','Email','']);
+      var tx=function(id, kind, v){ v=String(v||''); return '<td style="max-width:170px;overflow:hidden;text-overflow:ellipsis"><span class="dfd-lk'+(v?'':' m')+'" onclick="DFD.text(\''+id+'\',\''+kind+'\')" title="'+e(v)+'">'+e(v?(v.length>26?v.slice(0,25)+'…':v):'add')+'</span></td>'; };
+      var cols=['Day','Username','Password','State','Model'].concat(names?['VA']:[]).concat(['1st','2nd','Karma','Followers','Name','Bio','Profile post','Link','Email','']);
       h+='<div class="dfd-w"><table class="dfd-t"><thead><tr>'+cols.map(function(c){ return '<th>'+c+'</th>'; }).join('')+'</tr></thead><tbody>';
       /* like the sheets: the morning shift's accounts first, then the night shift's — each with Posting, Location, Comment Farming, Warming */
       var SEC=(typeof H.shift==='function')?[['morning','Morning shift'],['night','Night shift']]:[['','']];
@@ -3067,6 +3070,7 @@ var DFD=(function(){
             '<td>'+(k==null?'<span class="m">—</span>':k.toLocaleString())+(dl?'<span class="'+(dl>0?'dfd-up':'dfd-dn')+'">'+(dl>0?'+':'')+dl+'</span>':'')+'</td>'+
             '<td>'+(m.fol!=null&&m.fol!==''?Number(m.fol).toLocaleString():'<span class="m">—</span>')+'</td>'+
             '<td><span class="dfd-lk'+(m.dn?'':' m')+'" onclick="DFD.name(\''+id+'\')">'+e(m.dn||'add')+'</span></td>'+
+            tx(id,'bio',m.bio)+tx(id,'ppost',m.ppost)+tx(id,'link',m.plink)+
             '<td class="m">'+e(r.em||r.email||'')+'</td><td>'+mv+'</td></tr>';
         });
       });
