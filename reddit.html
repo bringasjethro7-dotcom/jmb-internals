@@ -1063,7 +1063,7 @@ var SOP_START='2026-10-01';
 var PH=[
  {k:'creation',   n:'Creation',      c:'#382E22', dur:4, plan:'Creation standby — no daily sessions. Ages 4 days, then waits as replacement stock for a banned account.', task:null},
  {k:'warming',    n:'Warming',       c:'#382E22', dur:1, plan:'8–12 min browsing · search 2–4 topics and read them · no upvotes · no joining — 1 day.', task:'Reddit Warmup'},
- {k:'comment',    n:'Comment Farm',  c:'#382E22', maxDur:7, karma:50, plan:'5 min browsing · search 3–5 · no upvotes · join only where you comment · 1–2 SFW comments from the list in the sheet. Goal: 50 karma → Location Comments (the tool moves it by itself). 7 days without 50 karma = stays here.', task:'Reddit Warmup'},
+ {k:'comment',    n:'Comment Farm',  c:'#382E22', maxDur:7, karma:50, plan:'5 min browsing · search 3–5 · no upvotes · join only where you comment · 1–2 SFW comments from the list in the sheet. Goal: 50 karma. Blaze accounts then go to Location Comments (the tool moves them by itself); Vysor / Jailbroken accounts go to NSFW Comments. 7 days without 50 karma = stays here.', task:'Reddit Warmup'},
  {k:'nsfw',       n:'NSFW Comments', c:'#1C252B', client:true, opt:true, plan:'5 min browsing · search 5 · upvote 1–3 · 1–2 NSFW comments/replies. The subreddit list is no longer in the SOP — some accounts get a list from the client; follow it when yours has one. The CLIENT updates this status.', task:'Reddit Warmup'},
  {k:'location',   n:'Location Comments', c:'#1C252B', client:true, adm:true, maxDur:7, plan:'Location Assigned Comments · two sessions a day · comment the way the client asks for the state on this account (the state shows on the card once the admin or the client has picked the model). The admin or the client moves it to Day 1 Posting — it moves by itself after 7 days.', task:'Reddit Warmup'},   // Dec 26: the flow of the client sheet
  {k:'day1',       n:'Day 1 Posting', c:'#1C252B', dur:1, plan:'3 min browsing · set name/bio/avatar · upvote 2 · 2–3 comments · 1 post/session · rotate subs, captions & photos — 1 day.', task:'Reddit Posting'},
@@ -1239,7 +1239,8 @@ function normRows(rows){ (rows||[]).forEach(function(r){ r.status=statusKey(r.st
 function phase(k){ for(var i=0;i<PH.length;i++) if(PH[i].k===k) return PH[i]; for(var j=0;j<SXPH.length;j++) if(SXPH[j].k===k) return SXPH[j]; for(var t=0;t<TRPH.length;t++) if(TRPH[t].k===k) return TRPH[t]; for(var u=0;u<STPH.length;u++) if(STPH[u].k===k) return STPH[u]; return null; }
 function phaseIx(k){ for(var i=0;i<PH.length;i++) if(PH[i].k===k) return i; return -1; }
 /* Dec 26: the next stage on the ladder — Comment Farm goes to Location Comments (NSFW is optional), both go to Day 1 Posting */
-function nextPh(k){ if(k==='comment') return phase('location'); if(k==='nsfw' || k==='location') return phase('day1'); var ix=phaseIx(k); return ix>=0?(PH[ix+1]||null):null; }
+function nextPh(k, r){ if(k==='comment') return (r && !dfBlaze(r))?phase('nsfw'):phase('location');   /* Blaze accounts follow the client's sheet flow; Vysor / Jailbroken keep Comment Farm → NSFW */
+  if(k==='nsfw' || k==='location') return phase('day1'); var ix=phaseIx(k); return ix>=0?(PH[ix+1]||null):null; }
 var _SMC={};   /* Nov 4 (speed): cleared at the start of every draw */
 function stageMeta(k){ var c=_SMC[k]; if(c) return {k:c.k,n:c.n,c:c.c}; c=stageMeta0(k); _SMC[k]=c; return {k:c.k,n:c.n,c:c.c}; }
 function stageMeta0(k){
@@ -1859,7 +1860,7 @@ var DFD=(function(){
     move:function(id){ var r=find(id); if(!r) return; ask('Move '+e(r.handle)+' to Day 1 Posting?', '<p>It starts posting on its next session. This is the move you would otherwise make in the sheet.</p>', 'Move to posting', function(){ act('move', id, null, r.handle+' → Day 1 Posting'); }); },
     nsfw:function(id){ var r=find(id); if(!r) return; ask('Tag '+e(r.handle)+' for NSFW Comment Farming?', '<p>It leaves Comment Farming and gets a blue or purple subreddit list. It moves to posting only when you move it.</p>', 'Tag as NSFW', function(){ act('nsfw', id, null, r.handle+' → NSFW Comment Farming'); }); },
     name:function(id){ var r=find(id); if(!r) return; ask('Display name · '+e(r.handle), '<input type="text" id="dfd-v" maxlength="60" value="'+e(M(r).dn||'')+'" placeholder="The name shown on the profile">', 'Save', function(){ act('name', id, document.getElementById('dfd-v').value.trim(), 'Name saved'); }); },
-    state:function(id){ var r=find(id); if(!r) return; var cur=String(M(r).state||''); ask('State · '+e(r.handle), '<p>The tool picks the most populated state this model is not using. Change it only to match what is already on the account.</p><select id="dfd-v"><option value="">(none)</option>'+STATES.map(function(s){ return '<option'+(s===cur?' selected':'')+'>'+e(s)+'</option>'; }).join('')+'</select>', 'Save', function(){ act('state', id, document.getElementById('dfd-v').value, 'State saved'); }); },
+    state:function(id){ var r=find(id); if(!r) return; var cur=String(M(r).state||''); ask('State · '+e(r.handle), '<p>The tool picks the most populated state this model is not using. Change it only to match what is already on the account.</p><select id="dfd-v"><option value="">(none)</option>'+(cur && STATES.indexOf(cur)<0?'<option selected>'+e(cur)+'</option>':'')+STATES.map(function(s){ return '<option'+(s===cur?' selected':'')+'>'+e(s)+'</option>'; }).join('')+'</select>', 'Save', function(){ act('state', id, document.getElementById('dfd-v').value, 'State saved'); }); },
     pw:function(id){
       if(S.pw[id]!==undefined){ delete S.pw[id]; done(); return; }
       var H=api.host; if(!H.pw) return; say('Getting the password…');
@@ -1956,7 +1957,8 @@ var DF_TABS=[{n:'Arya & Kaia',m:['Arya & Kaia']},{n:'Arya & Kaia 2',m:['Jade & A
 function dfTabs(){ return (dfTabsLive() && Array.isArray(CFG.dash_tabs) && CFG.dash_tabs.length)?CFG.dash_tabs:DF_TABS; }
 function dfTabsLive(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26c'); }   // 26b kept an older default (tabs by single model) — the saved list counts from 26c
 function dfNew(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26a'); }
-function dfRows(){ return (ALL[DF_BASE]||[]).filter(function(r){ return r && !isSX(r) && !isST(r); }); }
+function dfBlaze(r){ return String((r&&r.method)||'').toLowerCase().replace(/[^a-z+]/g,'')==='blaze+'; }   // the client's sheets are the Blaze sheets — the flow and the dashboard cover those accounts
+function dfRows(){ return (ALL[DF_BASE]||[]).filter(function(r){ return r && !isSX(r) && !isST(r) && dfBlaze(r); }); }
 function dfModels(){ var out=[], seen={}; (modelsAllowed(DF_BASE)||[]).forEach(function(m){ String(m||'').split(/\s*(?:[\/\u2044\u2215\\|&+,;]|\s(?:and|x)\s)\s*/i).forEach(function(x){ x=x.replace(/\s+/g,' ').trim(); if(x && !seen[x.toLowerCase()]){ seen[x.toLowerCase()]=1; out.push(x); } }); }); return out; }
 function dfGroups(){ return (Array.isArray(CFG.cf_groups) && CFG.cf_groups.length)?CFG.cf_groups:DF_GROUPS; }
 /* a session box is ticked while the VA's shift is open; it clears when they end their day (time-out) or a new shift starts */
@@ -3001,7 +3003,7 @@ function rowHtml(r){
     prog=sxProg(r);   // Oct 27: one warm-up, then posting once warmed + assigned
     if(!held) act=sxActs(r);
   } else if(p){
-    var ix=phaseIx(st), next=(ix>=0 && !p.side)?nextPh(st):null, km=karmaOf(r), can=true; if(p.adm && !isAdmin()) next=null;   // trial phases: no "next" — the VA moves it back
+    var ix=phaseIx(st), next=(ix>=0 && !p.side)?nextPh(st, r):null, km=karmaOf(r), can=true; if(p.adm && !isAdmin()) next=null;   // trial phases: no "next" — the VA moves it back
     if(p.dur){ can=din>=p.dur; prog='<div class="gate" title="'+esc(p.plan)+'"><b style="color:'+(can?'#675F51':'var(--ink2)')+'">Day '+Math.min(din+1,p.dur)+'/'+p.dur+(can?' · ready ✓':'')+'</b><div class="prog"><i style="width:'+Math.min(100,(din+1)/p.dur*100)+'%"></i></div></div>'; }
     else if(p.karma){ var kk=km||0; can=kk>=p.karma; var stuck=!can&&din>=p.maxDur;
       prog='<div class="gate" title="'+esc(p.plan)+'"><b style="color:'+(can?'#675F51':(stuck?'#1C252B':'var(--ink2)'))+'">'+kk+'/'+p.karma+' karma'+(can?' ✓':(stuck?' · 7d+':''))+'</b><div class="prog"><i style="width:'+Math.min(100,kk/p.karma*100)+'%"></i></div></div>'; }
@@ -3257,7 +3259,7 @@ function cardHtml(r){
       (held?'':'<div class="acts">'+(sb?'':sxActs(r))+sxSbBtn(r)+'</div>')+
       (!held && (isPostingStage(st)||pchkPending(r).length)?postsStrip(r):'');
   } else if(p){
-    var ix=phaseIx(st), next=(ix>=0 && !p.side)?nextPh(st):null, din2=daysIn(r), km=karmaOf(r), can=true, gate=''; if(p.adm && !isAdmin()) next=null;   // trial phases: no "next" 
+    var ix=phaseIx(st), next=(ix>=0 && !p.side)?nextPh(st, r):null, din2=daysIn(r), km=karmaOf(r), can=true, gate=''; if(p.adm && !isAdmin()) next=null;   // trial phases: no "next" 
     if(p.dur){ can=din2>=p.dur; gate='<b style="color:'+(can?'#675F51':'var(--ink2)')+'">Day '+Math.min(din2+1,p.dur)+'/'+p.dur+(can?' · ready ✓':'')+'</b><div class="prog"><i style="width:'+Math.min(100,(din2+1)/p.dur*100)+'%"></i></div>'; }
     else if(p.karma){ var kk=km||0; can=kk>=p.karma; var stuck=!can&&din2>=p.maxDur;
       gate='<b style="color:'+(can?'#675F51':(stuck?'#1C252B':'var(--ink2)'))+'">'+IC.star+' '+kk+'/'+p.karma+' karma · day '+(din2+1)+(can?' · ready ✓':(stuck?' · 7d — stays here':''))+'</b><div class="prog"><i style="width:'+Math.min(100,kk/p.karma*100)+'%"></i></div>'; }
