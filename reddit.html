@@ -1770,7 +1770,7 @@ function paintTop(){
 var DFD=(function(){
   var S={ tab:'', meth:'blaze', q:'', pw:{}, shut:{} }, POST=['day1','early','earlydm','medium','strong','superstrong','extended','long'];
   var COL={ green:'#639922', yellow:'#D9A300', blue:'#2F9FD0', purple:'#8E5BA8' };
-  var GR=[ ['post','Posting phase','Day 1 to Day 7, then Complete'], ['loc','Location Assigned Comments','7 days at most · you can move it to posting earlier'],
+  var GR=[ ['post','Posting phase','day count from the first posting day'], ['loc','Location Assigned Comments','7 days at most · you can move it to posting earlier'],
            ['nsfw','NSFW Comment Farming','only accounts you tagged'], ['cf','Comment Farming','moves by itself at 50 karma'], ['warm','Warming','1 day, then Comment Farming'],
            ['tb','Temporary ban','stays here until the ban lifts'], ['rec','Spam recovery','back to its phase when it clears'] ];
   var OFFSUB={ loc:'move it to posting when it is ready', cf:'goal: 50 karma', warm:'1 day' };   // the group notes while the automatic moves are off
@@ -1783,7 +1783,7 @@ var DFD=(function(){
   function grp(r){ var s=r.status; return s==='warming'?'warm':(s==='comment'?'cf':(s==='nsfw'?'nsfw':(s==='location'?'loc':(POST.indexOf(s)>=0?'post':(s==='tempban'?'tb':(s==='recovery'?'rec':'')))))); }
   function since(r){ return ymd(M(r).pstart)||ymd(r.stage_at)||ymd(r.created_at); }
   function dayOf(r, g, td){
-    if(g==='post'){ var p1=ymd(M(r).p1)||(r.status==='day1'?since(r):''); if(!p1) return { t:'Complete', done:1 }; var n=dd(p1,td)+1; return n>7?{ t:'Complete', done:1 }:{ t:'Day '+Math.max(1,n), n:n }; }
+    if(g==='post'){ var p1=ymd(M(r).p1)||(r.status==='day1'?since(r):''); if(!p1) return { t:'', n:0 }; var n=dd(p1,td)+1; return { t:'Day '+Math.max(1,n), n:n }; }   // the count keeps going past Day 7 — no first posting day on record shows a dash
     var s=since(r), k=s?dd(s,td)+1:1; return { t:'Day '+Math.max(1,k), n:k };
   }
   function karma(r){ var a=parseInt(M(r).karma,10), b=parseInt(M(r).ck,10); if(isNaN(a)&&isNaN(b)) return null; return Math.max(isNaN(a)?-1:a, isNaN(b)?-1:b); }
@@ -1904,7 +1904,7 @@ var DFD=(function(){
       var newLoc=rows.filter(function(r){ return grp(r)==='loc' && since(r)===td; }).length;
       var last=rows.filter(function(r){ return grp(r)==='loc' && dayOf(r,'loc',td).n>=7; }).length;
       var stuck=rows.filter(function(r){ return grp(r)==='cf' && dayOf(r,'cf',td).n>7; }).length;
-      var comp=rows.filter(function(r){ return grp(r)==='post' && dayOf(r,'post',td).done; }).length;
+      
       var ready=rows.filter(function(r){ var g=grp(r), k=karma(r); return (g==='cf'||g==='warm') && k!=null && k>=50; }).length;
       var nopw=(H.has && admin)?rows.filter(function(r){ return !H.has(r.id); }).length:0;
       var about=(flow?'Automatic moves are on (Blaze accounts): Warming goes to Comment Farming after a day, 50 karma moves an account to Location Assigned Comments, and it goes to posting when you move it or after 7 days.':'Automatic moves are off: an account changes phase only when someone moves it.')+' The two session boxes tick as the team works and clear when they end their day.';
@@ -1918,7 +1918,7 @@ var DFD=(function(){
         (tcount.__other__?'<button class="dfd-b'+(S.tab==='__other__'?' on':'')+'" onclick="DFD.setTab(\'__other__\')">Other models · '+tcount.__other__+'</button>':'')+
         (tcount.__none__?'<button class="dfd-b'+(S.tab==='__none__'?' on':'')+'" onclick="DFD.setTab(\'__none__\')">No model yet · '+tcount.__none__+'</button>':'')+
         (admin?'<button class="dfd-b xs" onclick="DFD.tabsEdit()" title="Which models share a tab">Edit tabs</button>':'')+'</div>';
-      var stats='<div class="dfd-k"><div><span>Posting</span><b>'+cnt.post+'</b><em>'+comp+' complete</em></div><div><span>Location comments</span><b>'+cnt.loc+'</b>'+(need?'<em>'+need+' need a model</em>':'')+'</div>'+
+      var stats='<div class="dfd-k"><div><span>Posting</span><b>'+cnt.post+'</b></div><div><span>Location comments</span><b>'+cnt.loc+'</b>'+(need?'<em>'+need+' need a model</em>':'')+'</div>'+
         '<div><span>Comment farming</span><b>'+cnt.cf+(cnt.nsfw?' <i>+ '+cnt.nsfw+' NSFW</i>':'')+'</b></div><div><span>Warming</span><b>'+cnt.warm+'</b></div>'+
         '<div><span>Sessions this shift</span><b>'+dn+' <i>/ '+due+'</i></b><em>'+(due?Math.round(dn/due*100):0)+'%</em></div></div>';
       var pills=[]; if(need) pills.push('<span class="dfd-p w">'+need+' account'+(need===1?' needs':'s need')+' a model</span>');
@@ -1954,7 +1954,7 @@ var DFD=(function(){
           h+='<tr class="s"><td colspan="'+cols.length+'">'+sc[1]+' · '+sl.length+' account'+(sl.length===1?'':'s')+'<small>'+sd+' / '+sq+' sessions</small></td></tr>'; }
       GR.forEach(function(G){
         var g=G[0], fk=sc[0]+g, L=sl.filter(function(r){ return grp(r)===g; }); if(!L.length && (sc[0]||g==='nsfw'||g==='tb'||g==='rec'||ql)) return;
-        L.sort(function(a,b){ var x=dayOf(a,g,td), y=dayOf(b,g,td); return ((y.done?99:y.n)-(x.done?99:x.n)) || String(a.handle||'').toLowerCase().localeCompare(String(b.handle||'').toLowerCase()); });
+        L.sort(function(a,b){ var x=dayOf(a,g,td), y=dayOf(b,g,td); return (y.n-x.n) || String(a.handle||'').toLowerCase().localeCompare(String(b.handle||'').toLowerCase()); });
         h+='<tr class="g"><td colspan="'+cols.length+'">'+e(G[1])+' · '+L.length+'<small>'+e(flow?G[2]:(OFFSUB[g]||G[2]))+'</small></td></tr>';
         if(!L.length){ h+='<tr><td class="m" colspan="'+cols.length+'">No accounts here.</td></tr>'; return; }
         L.forEach(function(r){
@@ -1967,7 +1967,7 @@ var DFD=(function(){
           var stCell=(g==='loc'||g==='post')?(m.state?'<span class="dfd-lk" onclick="DFD.state(\''+id+'\')" title="Change the state">'+e(m.state)+'</span>':(one?'<span class="dfd-lk m" onclick="DFD.state(\''+id+'\')">assigning…</span>':'<span class="m">after the model</span>')):(m.state?e(m.state):'');
           var mv=(g==='loc')?'<button class="dfd-b xs go" '+(one?'':'disabled title="Pick the model first"')+' onclick="DFD.move(\''+id+'\')">To posting</button>':(g==='nsfw'?'<button class="dfd-b xs go" onclick="DFD.move(\''+id+'\')">To posting</button>':(g==='cf'?'<button class="dfd-b xs" onclick="DFD.nsfw(\''+id+'\')" title="Optional: NSFW Comment Farming before posting">NSFW</button>':''));
           var tk=function(n){ return p>=n?'<span class="dfd-ck'+(H.tick(r,n)?' y':'')+'" title="'+(H.tick(r,n)?'Done':'Not done yet')+'"></span>':'<span class="m">—</span>'; };
-          h+='<tr><td>'+(d.done?'<span class="dfd-p g" style="margin:0">Complete</span>':e(d.t))+'</td>'+
+          h+='<tr><td>'+(d.t?e(d.t):'<span class="m">—</span>')+'</td>'+
             '<td>'+(tag&&COL[tag]?'<span class="dfd-dot" style="background:'+COL[tag]+'" title="'+e(tag)+' list"></span>':'')+'<b>'+e(r.handle)+'</b>'+((g==='tb'||g==='rec')&&m.prev?' <span class="m">· was '+e(m.prev)+'</span>':'')+'</td>'+
             '<td>'+pwCell+'</td><td>'+stCell+'</td><td>'+mdlCell+'</td>'+(names?'<td class="m">'+e(H.vaName(r))+'</td>':'')+
             '<td>'+tk(1)+'</td><td>'+tk(2)+'</td>'+
