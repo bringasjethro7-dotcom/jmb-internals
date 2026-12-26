@@ -2004,10 +2004,20 @@ function vDash(){
 }
 
 function tabsFor(){
-  var t=[['today','Today'],['accounts','Accounts'],['sop','SOP guide']];   // Dec 11: the SOP cheat sheet, for everyone
-  if(isAdmin()) t=t.concat([['dash','Dashboard'],['insights','Insights'],['subs','Subreddits'],['phones','iPhones'],['health','Health check'],['prod','Productivity & QA'],['settings','Settings']]);   // Oct 29: iPhones   // Coverage lives inside Settings (owner, Oct 5)
-  else t=t.concat([['subs','Subreddits'],['phones','iPhones'],['health','Health check']]);   // every VA does the daily cross-check · Subreddits: where posts stay up (Oct 13)
-  return t;
+  /* Dec 27 (Jeth): fewer tabs — only what is used every day. Admin: Insights sits inside Accounts, iPhones inside Settings,
+     Subreddits and Productivity & QA are hidden for now. The SOP guide is a button on Today, for everyone. */
+  if(isAdmin()) return [['today','Today'],['accounts','Accounts'],['dash','Dashboard'],['health','Health check'],['settings','Settings']];
+  return [['today','Today'],['accounts','Accounts'],['subs','Subreddits'],['phones','iPhones'],['health','Health check']];   // every VA does the daily cross-check
+}
+function viewOk(v){ if(tabsFor().some(function(x){ return x[0]===v; })) return true; if(v==='sop') return true; return isAdmin() && (v==='insights' || v==='phones'); }
+function tabParent(v){ return isAdmin()?(v==='insights'?'accounts':(v==='phones'?'settings':v)):v; }
+function subBar(){
+  var seg=function(L){ return '<div class="seg" style="width:auto;display:inline-flex;margin:0 0 12px">'+L.map(function(x){ return '<button class="'+(VIEW===x[0]?'on':'')+'" onclick="go(\''+x[0]+'\')">'+x[1]+'</button>'; }).join('')+'</div>'; };
+  if(isAdmin() && (VIEW==='accounts' || VIEW==='insights')) return seg([['accounts','Accounts'],['insights','Insights']]);
+  if(isAdmin() && (VIEW==='settings' || VIEW==='phones')) return seg([['settings','Settings'],['phones','iPhones']]);
+  if(VIEW==='today') return '<div style="text-align:right;margin:0 0 8px"><button class="btn sm" onclick="go(\'sop\')">SOP guide</button></div>';
+  if(VIEW==='sop') return '<div style="margin:0 0 10px"><button class="btn sm" onclick="go(\'today\')">Back to Today</button></div>';
+  return '';
 }
 var SETSUB='lists';   // Settings sub-page: 'coverage' | 'lists'
 var TAB_IC={
@@ -2029,7 +2039,7 @@ function paintTabs(){
   var unc=(OFF&&OFF.uncovered)||0;
   h.innerHTML=tabsFor().map(function(t){
     var hp=0; try{ if(t[0]==='health') hp=isAdmin()?(hcProblems().length+ccReports().length):ccMineLeft().length; }catch(_b){}
-    return '<button class="'+(VIEW===t[0]?'on':'')+'" onclick="go(\''+t[0]+'\')">'+(TAB_IC[t[0]]||'')+t[1]+(t[0]==='settings'&&unc?' <span class="badge">'+unc+'</span>':'')+(hp?' <span class="badge">'+hp+'</span>':'')+'</button>';
+    return '<button class="'+(tabParent(VIEW)===t[0]?'on':'')+'" onclick="go(\''+t[0]+'\')">'+(TAB_IC[t[0]]||'')+t[1]+(t[0]==='settings'&&unc?' <span class="badge">'+unc+'</span>':'')+(hp?' <span class="badge">'+hp+'</span>':'')+'</button>';
   }).join('');
   rcFitTabs();
 }
@@ -2049,7 +2059,7 @@ function go(v){
   if(qzOn()) return;
   if(v==='coverage'){ SETSUB='coverage'; v='settings'; }
   else if(v==='settings' && VIEW!=='settings') SETSUB=(OFF&&OFF.uncovered)?'coverage':'lists';
-  if(!tabsFor().some(function(t){ return t[0]===v; })) v='today';
+  if(!viewOk(v)) v='today';
   VIEW=v; try{ sessionStorage.setItem('rc_view', v); }catch(e){}
   paintTabs(); renderView(); window.scrollTo({top:0,behavior:'smooth'});
   if(v==='insights'){ insLoad(false).then(function(){ if(VIEW===v) renderView(); }); }   // live snapshot, refreshed every minute while open (Oct 8)
@@ -2110,6 +2120,7 @@ function renderView(){
     else if(VIEW==='prod') html=vProd();
     else if(VIEW==='settings') html=vSettings();
   }catch(e){ html='<div class="card empty">Something went wrong drawing this view: '+esc(e&&e.message)+'</div>'; console.error(e); }
+  if(!qzOn()){ try{ html=subBar()+html; }catch(_sb){} }
   var _sig=VIEW+'\u0001'+html;
   if(_rvAuto && VIEW===_lastView && _sig===_rvLast && v.firstChild && v.firstChild===_rvNode) return;   // nothing changed → leave the page alone
   _rvLast=_sig;
@@ -2133,7 +2144,7 @@ function start(){
   try{ want=window.__RC_VIEW || (new URLSearchParams(location.search)).get("tab") || sessionStorage.getItem("rc_view"); }catch(e){}
   if(want==='coverage'){ SETSUB='coverage'; want='settings'; }
   if(want==='pipeline') want='dash';   // Dec 26: the Pipeline view is replaced by the Dashboard
-  VIEW=(want && tabsFor().some(function(t){ return t[0]===want; }))?want:'today';
+  VIEW=(want && viewOk(want))?want:'today';
   try{ api({ action:'rc_build' }).then(function(d){ BE_BUILD=(d&&d.build)||''; try{ setTimeout(tcHistLoad, 1500); }catch(_th){} try{ setTimeout(function(){ rpLoad(true); }, 2500); }catch(_rp){}
     /* Oct 31: once the backend with the Suicidal Op session fix (31a) is live, the owner's page asks it once to recount
        the days since Oct 25 (it runs inside the day close catch-up, then republishes the scorecard). */
@@ -2821,6 +2832,8 @@ function vToday(){
     var by={}; ROWS.filter(function(r){ return !isParked(r); }).forEach(function(r){ var k=worksFor(r)||'—'; (by[k]=by[k]||[]).push(r); });
     var list=Object.keys(by).filter(function(k){ return !isGone(k); }).map(function(k){ var q=progOf(by[k],k); q.k=k; q.n=by[k].filter(function(r){ return !isDead(r); }).length; return q; })
       .filter(function(o){ return o.tot>0 || o.n>0; })
+      /* Dec 27 (Jeth): a VA with no session on any of their accounts for 5 days is left off the team progress (they still show in Accounts) */
+      .filter(function(o){ if(o.done>0) return true; var since=dAdd(today(),-5); return by[o.k].some(function(r){ return lastWorked(r)>=since; }); })
       .sort(function(a,b){ return b.pct-a.pct || b.tot-a.tot; });
     if(list.length){
       /* grouped per shift (owner, Oct 5). A night VA's numbers are their LAST night until 8 PM — their
