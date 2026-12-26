@@ -1768,7 +1768,7 @@ function paintTop(){
    The page that hosts it sets DFD.host = { rows, today, models, groups, admin, vaName, tick, has, act, pw, toast, redraw }.
    Nothing here knows a staff id unless host.vaName is given (Reddit Central only). */
 var DFD=(function(){
-  var S={ tab:'', q:'', pw:{}, shut:{} }, POST=['day1','early','earlydm','medium','strong','superstrong','extended','long'];
+  var S={ tab:'', meth:'blaze', q:'', pw:{}, shut:{} }, POST=['day1','early','earlydm','medium','strong','superstrong','extended','long'];
   var COL={ green:'#639922', yellow:'#D9A300', blue:'#2F9FD0', purple:'#8E5BA8' };
   var GR=[ ['post','Posting phase','Day 1 to Day 7, then Complete'], ['loc','Location Assigned Comments','7 days at most · you can move it to posting earlier'],
            ['nsfw','NSFW Comment Farming','only accounts you tagged'], ['cf','Comment Farming','moves by itself at 50 karma'], ['warm','Warming','1 day, then Comment Farming'],
@@ -1851,6 +1851,7 @@ var DFD=(function(){
   var api={
     host:null, STATES:STATES,
     setTab:function(t){ S.tab=t; done(); },
+    setMeth:function(v){ S.meth=v; S.tab=''; done(); },
     tabsEdit:function(){ var T=tabsOf(); ask('Dashboard tabs', '<p>One tab per line: the tab name, a colon, then the model values that belong to it, separated by commas. A pair like <b>Jade &amp; Arya</b> is one value.</p><textarea id="dfd-v" spellcheck="false">'+e(T.map(function(t){ return t.n+': '+t.m.join(', '); }).join('\n'))+'</textarea>', 'Save tabs', function(){
       var out=[], bad=0; document.getElementById('dfd-v').value.split(/\r?\n/).forEach(function(L){ L=L.trim(); if(!L) return; var i=L.indexOf(':'), n=(i>=0?L.slice(0,i):L).trim(), ms=(i>=0?L.slice(i+1):L).split(',').map(function(x){ return x.trim(); }).filter(Boolean); if(!n || !ms.length){ bad++; return; } out.push({ n:n, m:ms }); });
       if(bad) return err('Each line needs a name and at least one model, like  Nikki: Nikki'); if(!out.length) return err('Add at least one tab.');
@@ -1879,6 +1880,9 @@ var DFD=(function(){
       css(); var H=api.host; if(!H) return '';
       var flow=!!(typeof H.flowOn==='function'?H.flowOn():H.flowOn);
       var td=H.today(), all=(H.rows()||[]).filter(function(r){ return r && grp(r); }), admin=!!H.admin, names=(typeof H.vaName==='function');
+      /* Blaze accounts and the phone farm (Vysor) accounts are two sets — a switch picks which one is on screen */
+      var hasM=(typeof H.method==='function'), mc={ blaze:0, farm:0 }, mOf=function(r){ return H.method(r)==='blaze'?'blaze':'farm'; };
+      if(hasM){ all.forEach(function(r){ mc[mOf(r)]++; }); if(!mc[S.meth]) S.meth=mc.blaze?'blaze':'farm'; all=all.filter(function(r){ return mOf(r)===S.meth; }); }
       var mset={}, models=[], addM=function(m){ m=String(m||'').trim(); if(m && !mset[m.toLowerCase()]){ mset[m.toLowerCase()]=1; models.push(m); } };
       (H.models()||[]).forEach(function(m){ parts(m).forEach(addM); });
       all.forEach(function(r){ parts(r.model).forEach(addM); });
@@ -1898,9 +1902,10 @@ var DFD=(function(){
       var comp=rows.filter(function(r){ return grp(r)==='post' && dayOf(r,'post',td).done; }).length;
       var ready=rows.filter(function(r){ var g=grp(r), k=karma(r); return (g==='cf'||g==='warm') && k!=null && k>=50; }).length;
       var nopw=(H.has && admin)?rows.filter(function(r){ return !H.has(r.id); }).length:0;
-      var h='<div class="dfd"><div class="dfd-h"><div style="flex:1;min-width:240px"><h2>Dashboard</h2><p>'+(flow?'Every Blaze account in the flow, by phase. Automatic moves are on: Warming goes to Comment Farming after a day, 50 karma moves an account to Location Assigned Comments, and it goes to posting when you move it or after 7 days.':'Every Blaze account in the flow, by phase, the way the sheets show it. Automatic moves are off: an account changes phase only when someone moves it.')+' The two session boxes tick as the team works and clear when they end their day.</p></div>'+
+      var h='<div class="dfd"><div class="dfd-h"><div style="flex:1;min-width:240px"><h2>Dashboard</h2><p>'+(flow?'Every account in the flow, by phase. Automatic moves are on (Blaze accounts): Warming goes to Comment Farming after a day, 50 karma moves an account to Location Assigned Comments, and it goes to posting when you move it or after 7 days.':'Every account in the flow, by phase, the way the sheets show it. Automatic moves are off: an account changes phase only when someone moves it.')+' The two session boxes tick as the team works and clear when they end their day.</p></div>'+
         '<input class="dfd-in" id="dfd-q" type="search" placeholder="Search username, state, name" value="'+e(S.q)+'" oninput="DFD.setQ(this.value)" style="width:220px" aria-label="Search accounts">'+
         (admin&&H.canBulk?'<button class="dfd-b" onclick="DFD.bulk()">Paste passwords</button>':'')+(admin&&H.canFlow?(flow?'<button class="dfd-b" onclick="DFD.run()" title="Apply the automatic moves now instead of waiting for the next refresh">Run the rules now</button><button class="dfd-b on" onclick="DFD.flow(0)" title="Stop the automatic moves">Automatic moves: on</button>':'<button class="dfd-b" onclick="DFD.flow(1)" title="Nothing moves by itself until you turn this on">Automatic moves: off</button>'):'')+'</div>';
+      if(hasM && mc.blaze && mc.farm) h+='<div class="dfd-chips" style="margin-bottom:8px"><button class="dfd-b'+(S.meth==='blaze'?' on':'')+'" onclick="DFD.setMeth(\'blaze\')">Blaze accounts · '+mc.blaze+'</button><button class="dfd-b'+(S.meth==='farm'?' on':'')+'" onclick="DFD.setMeth(\'farm\')">Phone farm (Vysor) · '+mc.farm+'</button></div>';
       h+='<div class="dfd-chips"><button class="dfd-b'+(!S.tab?' on':'')+'" onclick="DFD.setTab(\'\')">All · '+all.length+'</button>'+
         T.map(function(t){ return '<button class="dfd-b'+(S.tab===t.n?' on':'')+'" onclick="DFD.setTab(\''+q(t.n)+'\')">'+e(t.n)+' · '+(tcount[t.n]||0)+'</button>'; }).join('')+
         (tcount.__other__?'<button class="dfd-b'+(S.tab==='__other__'?' on':'')+'" onclick="DFD.setTab(\'__other__\')">Other models · '+tcount.__other__+'</button>':'')+
@@ -1974,7 +1979,7 @@ function dfTabs(){ return (dfTabsLive() && Array.isArray(CFG.dash_tabs) && CFG.d
 function dfTabsLive(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26c'); }   // 26b kept an older default (tabs by single model) — the saved list counts from 26c
 function dfNew(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d'); }   // 26a–26c had the automatic moves on by default — the dashboard waits for 26d
 function dfBlaze(r){ return String((r&&r.method)||'').toLowerCase().replace(/[^a-z+]/g,'')==='blaze+'; }   // the client's sheets are the Blaze sheets — the flow and the dashboard cover those accounts
-function dfRows(){ return (ALL[DF_BASE]||[]).filter(function(r){ return r && !isSX(r) && !isST(r) && dfBlaze(r); }); }
+function dfRows(){ return (ALL[DF_BASE]||[]).filter(function(r){ return r && !isSX(r) && !isST(r); }); }   // Blaze and the phone farm (Vysor) accounts — the dashboard shows one set at a time
 function dfModels(){ var out=[], seen={}; (modelsAllowed(DF_BASE)||[]).forEach(function(m){ String(m||'').split(/\s*(?:[\/\u2044\u2215\\|&+,;]|\s(?:and|x)\s)\s*/i).forEach(function(x){ x=x.replace(/\s+/g,' ').trim(); if(x && !seen[x.toLowerCase()]){ seen[x.toLowerCase()]=1; out.push(x); } }); }); return out; }
 function dfGroups(){ return (Array.isArray(CFG.cf_groups) && CFG.cf_groups.length)?CFG.cf_groups:DF_GROUPS; }
 /* a session box is ticked while the VA's shift is open; it clears when they end their day (time-out) or a new shift starts */
@@ -2007,7 +2012,7 @@ function vDash(){
   if(!ALL[DF_BASE]) return '<div class="card empty">Loading the accounts…</div>';
   var live=dfNew(), wait='This starts working once the backend rc-2026-12-26d is deployed.';
   if(live) dfHasLoad(false);
-  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, owner:function(r){ return owner(r); }, shift:function(r){ return SHIFTOF[worksFor(r)]==='night'?'night':'morning'; }, admin:true, canBulk:live, canPw:live, canFlow:!!(BE_BUILD && BE_BUILD>='rc-2026-12-26d'), flowOn:function(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d' && CFG.df_on); },
+  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, owner:function(r){ return owner(r); }, method:function(r){ return dfBlaze(r)?'blaze':'farm'; }, shift:function(r){ return SHIFTOF[worksFor(r)]==='night'?'night':'morning'; }, admin:true, canBulk:live, canPw:live, canFlow:!!(BE_BUILD && BE_BUILD>='rc-2026-12-26d'), flowOn:function(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d' && CFG.df_on); },
     vaName:function(r){ return vaName(worksFor(r)); }, tick:dfTick, has:function(id){ return live?!!DF_HAS[id]:true; },
     pw:live?(async function(id){ try{ var d=await apiPost({ action:'rc_pw_get', by:USER.id, id:id }); return (d && d.ok)?String(d.pw||''):null; }catch(e){ return null; } }):null,
     act:live?dfAct:function(){ return Promise.resolve({ ok:false, msg:wait }); }, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };
