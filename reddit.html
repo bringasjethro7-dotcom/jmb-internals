@@ -1850,6 +1850,7 @@ var DFD=(function(){
   function find(id){ var L=(api.host.rows()||[]); for(var i=0;i<L.length;i++) if(L[i] && String(L[i].id)===String(id)) return L[i]; return null; }
   var api={
     host:null, STATES:STATES,
+    tabsOfRows:function(rows){ return tabMap(rows||[], tabsOf(), api.host||{}); },
     setTab:function(t){ S.tab=t; done(); },
     setMeth:function(v){ S.meth=v; S.tab=''; done(); },
     tabsEdit:function(){ var T=tabsOf(); ask('Dashboard tabs', '<p>One tab per line: the tab name, a colon, then the model values that belong to it, separated by commas. A pair like <b>Jade &amp; Arya</b> is one value.</p><textarea id="dfd-v" spellcheck="false">'+e(T.map(function(t){ return t.n+': '+t.m.join(', '); }).join('\n'))+'</textarea>', 'Save tabs', function(){
@@ -1926,6 +1927,13 @@ var DFD=(function(){
       h+='<div class="dfd-c"><h4>'+(pills.length?'Needs attention':'Nothing needs attention right now')+'</h4>'+pills.join('')+
         (mk.length?'<div style="margin-top:'+(pills.length?'4':'0')+'px">'+mk.map(function(k){ var o=byM[k]; return '<span class="dfd-p '+(o.due&&o.dn>=o.due?'g':'n')+'">'+e(k)+' · '+o.dn+' / '+o.due+' sessions</span>'; }).join('')+'</div>':'')+'</div>';
       var tx=function(id, kind, v){ v=String(v||''); return '<td style="max-width:170px;overflow:hidden;text-overflow:ellipsis"><span class="dfd-lk'+(v?'':' m')+'" onclick="DFD.text(\''+id+'\',\''+kind+'\')" title="'+e(v)+'">'+e(v?(v.length>26?v.slice(0,25)+'…':v):'add')+'</span></td>'; };
+      /* the queue: accounts created and not started yet, per team — so it is clear when it is time to create again */
+      var QL=(typeof H.queue==='function')?(H.queue(hasM?S.meth:'')||[]):[];
+      if(QL.length || typeof H.queue==='function'){
+        var qn={}; QL.forEach(function(x){ var k=tabName(x.tb); var o=qn[k]||(qn[k]={ n:0, ready:0 }); o.n+=x.n||0; o.ready+=x.ready||0; });
+        var qk=T.map(function(t){ return t.n; }).concat(['Other models','No model yet']).filter(function(k){ return qn[k] || T.some(function(t){ return t.n===k; }); });
+        h+='<div class="dfd-c"><h4>In the queue · created, not started yet</h4>'+qk.map(function(k){ var o=qn[k]||{ n:0, ready:0 }; return '<span class="dfd-p '+(o.ready<5?'b':(o.ready<15?'w':'g'))+'" title="Ready = at least 4 days old">'+e(k)+' · '+o.n+' in queue · '+o.ready+' ready</span>'; }).join('')+'<div style="font-size:11.5px;color:var(--ink3,#675F51);margin-top:2px">Ready means the account is at least 4 days old. Red: under 5 ready, time to create more.</div></div>';
+      }
       var cols=['Day','Username','Password','State','Model'].concat(names?['VA']:[]).concat(['1st','2nd','Karma','Followers','Name','Bio','Profile post','Link','Email','']);
       h+='<div class="dfd-w"><table class="dfd-t"><thead><tr>'+cols.map(function(c){ return '<th>'+c+'</th>'; }).join('')+'</tr></thead><tbody>';
       /* like the sheets: the morning shift's accounts first, then the night shift's — each with Posting, Location, Comment Farming, Warming */
@@ -1980,6 +1988,11 @@ function dfTabsLive(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26c'); }   //
 function dfNew(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d'); }   // 26a–26c had the automatic moves on by default — the dashboard waits for 26d
 function dfBlaze(r){ return String((r&&r.method)||'').toLowerCase().replace(/[^a-z+]/g,'')==='blaze+'; }   // the client's sheets are the Blaze sheets — the flow and the dashboard cover those accounts
 function dfRows(){ return (ALL[DF_BASE]||[]).filter(function(r){ return r && !isSX(r) && !isST(r); }); }   // Blaze and the phone farm (Vysor) accounts — the dashboard shows one set at a time
+function dfQueue(meth){
+  var Q=(ALL[DF_BASE]||[]).filter(function(r){ return r && !isSX(r) && !isST(r) && (r.status==='new' || r.status==='creation' || r.status==='creationstandby') && (!meth || (dfBlaze(r)?'blaze':'farm')===meth); });
+  var tb=DFD.tabsOfRows(Q), out={}; Q.forEach(function(r){ var k=tb[r.id], o=out[k]||(out[k]={ tb:k, n:0, ready:0 }); o.n++; var a=null; try{ a=ageDays(r); }catch(e){} if(a!=null && a>=4) o.ready++; });
+  return Object.keys(out).map(function(k){ return out[k]; });
+}
 function dfModels(){ var out=[], seen={}; (modelsAllowed(DF_BASE)||[]).forEach(function(m){ String(m||'').split(/\s*(?:[\/\u2044\u2215\\|&+,;]|\s(?:and|x)\s)\s*/i).forEach(function(x){ x=x.replace(/\s+/g,' ').trim(); if(x && !seen[x.toLowerCase()]){ seen[x.toLowerCase()]=1; out.push(x); } }); }); return out; }
 function dfGroups(){ return (Array.isArray(CFG.cf_groups) && CFG.cf_groups.length)?CFG.cf_groups:DF_GROUPS; }
 /* a session box is ticked while the VA's shift is open; it clears when they end their day (time-out) or a new shift starts */
@@ -2012,7 +2025,7 @@ function vDash(){
   if(!ALL[DF_BASE]) return '<div class="card empty">Loading the accounts…</div>';
   var live=dfNew(), wait='This starts working once the backend rc-2026-12-26d is deployed.';
   if(live) dfHasLoad(false);
-  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, owner:function(r){ return owner(r); }, method:function(r){ return dfBlaze(r)?'blaze':'farm'; }, shift:function(r){ return SHIFTOF[worksFor(r)]==='night'?'night':'morning'; }, admin:true, canBulk:live, canPw:live, canFlow:!!(BE_BUILD && BE_BUILD>='rc-2026-12-26d'), flowOn:function(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d' && CFG.df_on); },
+  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, owner:function(r){ return owner(r); }, method:function(r){ return dfBlaze(r)?'blaze':'farm'; }, queue:dfQueue, shift:function(r){ return SHIFTOF[worksFor(r)]==='night'?'night':'morning'; }, admin:true, canBulk:live, canPw:live, canFlow:!!(BE_BUILD && BE_BUILD>='rc-2026-12-26d'), flowOn:function(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d' && CFG.df_on); },
     vaName:function(r){ return vaName(worksFor(r)); }, tick:dfTick, has:function(id){ return live?!!DF_HAS[id]:true; },
     pw:live?(async function(id){ try{ var d=await apiPost({ action:'rc_pw_get', by:USER.id, id:id }); return (d && d.ok)?String(d.pw||''):null; }catch(e){ return null; } }):null,
     act:live?dfAct:function(){ return Promise.resolve({ ok:false, msg:wait }); }, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };
