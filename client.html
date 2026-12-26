@@ -2891,6 +2891,7 @@ var DFD=(function(){
   var GR=[ ['post','Posting phase','Day 1 to Day 7, then Complete'], ['loc','Location Assigned Comments','7 days at most · you can move it to posting earlier'],
            ['nsfw','NSFW Comment Farming','only accounts you tagged'], ['cf','Comment Farming','moves by itself at 50 karma'], ['warm','Warming','1 day, then Comment Farming'],
            ['tb','Temporary ban','stays here until the ban lifts'], ['rec','Spam recovery','back to its phase when it clears'] ];
+  var OFFSUB={ loc:'move it to posting when it is ready', cf:'goal: 50 karma', warm:'1 day' };   // the group notes while the automatic moves are off
   var STATES=['California','Texas','Florida','New York','Pennsylvania','Illinois','Ohio','Georgia','North Carolina','Michigan','New Jersey','Virginia','Washington','Arizona','Tennessee','Massachusetts','Indiana','Missouri','Maryland','Wisconsin','Colorado','Minnesota','South Carolina','Alabama','Louisiana','Kentucky','Oregon','Oklahoma','Connecticut','Utah','Iowa','Nevada','Arkansas','Kansas','Mississippi','New Mexico','Nebraska','Idaho','West Virginia','Hawaii','New Hampshire','Maine','Montana','Rhode Island','Delaware','South Dakota','North Dakota','Alaska','Vermont','Wyoming'];
   function e(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function q(s){ return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
@@ -2989,8 +2990,10 @@ var DFD=(function(){
     bulk:function(){ ask('Paste passwords', '<p>Copy the <b>Reddit User</b> and <b>Password</b> columns from the sheet and paste them here: one account per line, username first.</p><textarea id="dfd-v" spellcheck="false" placeholder="username&#9;password"></textarea>', 'Save all', function(){ var v=document.getElementById('dfd-v').value; if(!v.trim()) return err('Paste the two columns first.'); act('pwbulk', null, v); }); },
     grp:function(k){ var G=(api.host.groups()||[]).filter(function(g){ return g.k===k; })[0]; if(!G) return; ask(e(G.n)+' subreddit list', '<p>One subreddit per line.</p><textarea id="dfd-v" spellcheck="false">'+e((G.subs||[]).join('\n'))+'</textarea>', 'Save list', function(){ var subs=document.getElementById('dfd-v').value.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean); act('group', k, subs, G.n+' list saved'); }); },
     run:function(){ act('run', null, null); },
+    flow:function(on){ if(on) ask('Turn the automatic moves on?', '<p>From then on the tool moves accounts by itself: Warming to Comment Farming after a day, 50 karma to Location Assigned Comments (every account already at 50+ moves right away), and Location Assigned Comments to posting after 7 days once it has its model.</p>', 'Turn on', function(){ act('flow', null, 1, 'Automatic moves are on'); }); else act('flow', null, 0, 'Automatic moves are off'); },
     render:function(){
       css(); var H=api.host; if(!H) return '';
+      var flow=!!(typeof H.flowOn==='function'?H.flowOn():H.flowOn);
       var td=H.today(), all=(H.rows()||[]).filter(function(r){ return r && grp(r); }), admin=!!H.admin, names=(typeof H.vaName==='function');
       var mset={}, models=[], addM=function(m){ m=String(m||'').trim(); if(m && !mset[m.toLowerCase()]){ mset[m.toLowerCase()]=1; models.push(m); } };
       (H.models()||[]).forEach(function(m){ parts(m).forEach(addM); });
@@ -3009,10 +3012,11 @@ var DFD=(function(){
       var last=rows.filter(function(r){ return grp(r)==='loc' && dayOf(r,'loc',td).n>=7; }).length;
       var stuck=rows.filter(function(r){ return grp(r)==='cf' && dayOf(r,'cf',td).n>7; }).length;
       var comp=rows.filter(function(r){ return grp(r)==='post' && dayOf(r,'post',td).done; }).length;
+      var ready=rows.filter(function(r){ var g=grp(r), k=karma(r); return (g==='cf'||g==='warm') && k!=null && k>=50; }).length;
       var nopw=(H.has && admin)?rows.filter(function(r){ return !H.has(r.id); }).length:0;
-      var h='<div class="dfd"><div class="dfd-h"><div style="flex:1;min-width:240px"><h2>Dashboard</h2><p>Every account in the flow, by phase. Karma comes from the daily reading; 50 karma moves an account to Location Assigned Comments; a model there gets the most populated free state; the two sessions tick as the team works and clear at the end of the shift.</p></div>'+
+      var h='<div class="dfd"><div class="dfd-h"><div style="flex:1;min-width:240px"><h2>Dashboard</h2><p>'+(flow?'Every Blaze account in the flow, by phase. Automatic moves are on: Warming goes to Comment Farming after a day, 50 karma moves an account to Location Assigned Comments, and it goes to posting when you move it or after 7 days.':'Every Blaze account in the flow, by phase, the way the sheets show it. Automatic moves are off: an account changes phase only when someone moves it.')+' The two session boxes tick as the team works and clear when they end their day.</p></div>'+
         '<input class="dfd-in" id="dfd-q" type="search" placeholder="Search username, state, name" value="'+e(S.q)+'" oninput="DFD.setQ(this.value)" style="width:220px" aria-label="Search accounts">'+
-        (admin&&H.canBulk?'<button class="dfd-b" onclick="DFD.bulk()">Paste passwords</button><button class="dfd-b" onclick="DFD.run()" title="Apply the automatic moves now instead of waiting for the next refresh">Run the rules now</button>':'')+'</div>';
+        (admin&&H.canBulk?'<button class="dfd-b" onclick="DFD.bulk()">Paste passwords</button>':'')+(admin&&H.canFlow?(flow?'<button class="dfd-b" onclick="DFD.run()" title="Apply the automatic moves now instead of waiting for the next refresh">Run the rules now</button><button class="dfd-b on" onclick="DFD.flow(0)" title="Stop the automatic moves">Automatic moves: on</button>':'<button class="dfd-b" onclick="DFD.flow(1)" title="Nothing moves by itself until you turn this on">Automatic moves: off</button>'):'')+'</div>';
       h+='<div class="dfd-chips"><button class="dfd-b'+(!S.tab?' on':'')+'" onclick="DFD.setTab(\'\')">All · '+all.length+'</button>'+
         T.map(function(t){ return '<button class="dfd-b'+(S.tab===t.n?' on':'')+'" onclick="DFD.setTab(\''+q(t.n)+'\')">'+e(t.n)+' · '+(tcount[t.n]||0)+'</button>'; }).join('')+
         (tcount.__other__?'<button class="dfd-b'+(S.tab==='__other__'?' on':'')+'" onclick="DFD.setTab(\'__other__\')">Other models · '+tcount.__other__+'</button>':'')+
@@ -3022,8 +3026,9 @@ var DFD=(function(){
         '<div><span>Location comments</span><b>'+cnt.loc+'</b><em>'+(need?need+' need a model':(cnt.loc?'all have a model':'none right now'))+'</em></div><div><span>Posting</span><b>'+cnt.post+'</b><em>'+comp+' complete</em></div>'+
         '<div><span>Sessions this shift</span><b>'+dn+' <i>/ '+due+'</i></b><em>'+(due?Math.round(dn/due*100):0)+'% done</em></div></div>';
       var pills=[]; if(need) pills.push('<span class="dfd-p w">'+need+' account'+(need===1?' needs':'s need')+' a model</span>');
-      if(newLoc) pills.push('<span class="dfd-p i">'+newLoc+' reached 50 karma and moved to Location comments today</span>');
-      if(last) pills.push('<span class="dfd-p i">'+last+' on the last day of Location comments — moves to posting by itself</span>');
+      if(flow && newLoc) pills.push('<span class="dfd-p i">'+newLoc+' reached 50 karma and moved to Location comments today</span>');
+      if(!flow && ready) pills.push('<span class="dfd-p i">'+ready+' at 50+ karma — ready for Location comments</span>');
+      if(last) pills.push('<span class="dfd-p i">'+last+(flow?' on the last day of Location comments — moves to posting by itself':' on Day 7 or later of Location comments')+'</span>');
       if(stuck) pills.push('<span class="dfd-p w">'+stuck+' in Comment Farming over 7 days without 50 karma</span>');
       if(cnt.tb) pills.push('<span class="dfd-p b">'+cnt.tb+' temporary ban'+(cnt.tb===1?'':'s')+'</span>');
       if(cnt.rec) pills.push('<span class="dfd-p b">'+cnt.rec+' in spam recovery</span>');
@@ -3036,7 +3041,7 @@ var DFD=(function(){
       GR.forEach(function(G){
         var g=G[0], L=list.filter(function(r){ return grp(r)===g; }); if(!L.length && (g==='nsfw'||g==='tb'||g==='rec'||ql)) return;
         L.sort(function(a,b){ var x=dayOf(a,g,td), y=dayOf(b,g,td); return ((y.done?99:y.n)-(x.done?99:x.n)) || String(a.handle||'').toLowerCase().localeCompare(String(b.handle||'').toLowerCase()); });
-        h+='<tr class="g" onclick="DFD.fold(\''+g+'\')" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();DFD.fold(\''+g+'\')}"><td colspan="'+cols.length+'">'+e(G[1])+' · '+L.length+'<small>'+e(G[2])+'</small><u>'+(S.shut[g]?'Show':'Hide')+'</u></td></tr>';
+        h+='<tr class="g" onclick="DFD.fold(\''+g+'\')" tabindex="0" role="button" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();DFD.fold(\''+g+'\')}"><td colspan="'+cols.length+'">'+e(G[1])+' · '+L.length+'<small>'+e(flow?G[2]:(OFFSUB[g]||G[2]))+'</small><u>'+(S.shut[g]?'Show':'Hide')+'</u></td></tr>';
         if(S.shut[g]) return;
         if(!L.length){ h+='<tr><td class="m" colspan="'+cols.length+'">No accounts here.</td></tr>'; return; }
         L.forEach(function(r){
@@ -3075,7 +3080,7 @@ var DASH_ERR={ MODEL_NOT_ALLOWED:'That model is not on the list.', WRONG_PHASE:'
 async function dashLoad(force){
   if(DASH.busy || (!force && DASH.at && Date.now()-DASH.at<20000)) return; DASH.busy=true;
   try{ var d=await capi({ action:'dash', t:TOKEN, ws:WS }, 45000);
-    if(d && d.ok){ DASH.rows=d.rows||[]; DASH.models=d.models||[]; DASH.groups=d.groups||[]; DASH.tabs=(Array.isArray(d.tabs)&&d.tabs.length&&String(d.build||'')>='cl-2026-12-26c')?d.tabs:DASH_TABS; DASH.today=d.today||today(); DASH.err=''; DASH.has={}; DASH.rows.forEach(function(r){ if(r.has) DASH.has[r.id]=1; }); }
+    if(d && d.ok){ DASH.rows=d.rows||[]; DASH.models=d.models||[]; DASH.groups=d.groups||[]; DASH.flow=!!d.flow; DASH.tabs=(Array.isArray(d.tabs)&&d.tabs.length&&String(d.build||'')>='cl-2026-12-26c')?d.tabs:DASH_TABS; DASH.today=d.today||today(); DASH.err=''; DASH.has={}; DASH.rows.forEach(function(r){ if(r.has) DASH.has[r.id]=1; }); }
     else DASH.err=(d&&d.error)||'no answer';
   }catch(e){ DASH.err='connection'; }
   DASH.at=Date.now(); DASH.busy=false; if(VIEW==='dash') renderView();
@@ -3089,7 +3094,7 @@ async function dashAct(kind, id, val){
 function vDashC(){
   if(!DASH.rows){ dashLoad(false); return '<div class="card empty">'+(DASH.err?(DASH.err==='UNKNOWN_ACTION'?'The dashboard is being set up — it opens by itself once the update is live.':'Could not load the dashboard — retrying.'):'<span class="cl-spin"></span> Loading the dashboard…')+'</div>'; }
   dashLoad(false);
-  DFD.host={ rows:function(){ return DASH.rows; }, today:function(){ return DASH.today||today(); }, models:function(){ return DASH.models; }, groups:function(){ return DASH.groups; }, tabs:function(){ return DASH.tabs; },
+  DFD.host={ rows:function(){ return DASH.rows; }, today:function(){ return DASH.today||today(); }, models:function(){ return DASH.models; }, groups:function(){ return DASH.groups; }, tabs:function(){ return DASH.tabs; }, flowOn:function(){ return !!DASH.flow; },
     admin:false, canBulk:false, canPw:true, vaName:null, tick:function(r, n){ return !!r['t'+n]; }, has:function(id){ return !!DASH.has[id]; },
     pw:async function(id){ try{ var d=await capi({ action:'dash_pw', t:TOKEN, ws:WS, id:id }, 30000); return (d && d.ok)?String(d.pw||''):null; }catch(e){ return null; } },
     act:dashAct, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };
