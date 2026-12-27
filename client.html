@@ -2980,14 +2980,19 @@ var DFD=(function(){
       if(bad) return err('Each line needs a name and at least one model, like  Nikki: Nikki'); if(!out.length) return err('Add at least one tab.');
       act('tabs', null, out, 'Tabs saved'); }); },
     setQ:function(v){ S.q=String(v||''); done(); var el=document.getElementById('dfd-q'); if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(_e){} } },
-    queue:function(k){ var o=(S.qn||{})[k]; if(!o || !o.list) return; var H=api.host, can=!!(H && H.canStart && H.act), L=o.list.slice().sort(function(a,b){ return ((b.a==null?-1:b.a)-(a.a==null?-1:a.a)) || String(a.h||'').toLowerCase().localeCompare(String(b.h||'').toLowerCase()); });
+    queue:function(k, sh){ var o=(S.qn||{})[k]; if(!o || !o.list) return; var H=api.host, add=(sh!==undefined), can=!!(add && H && H.canStart && H.act), L=o.list.slice().sort(function(a,b){ return ((b.a==null?-1:b.a)-(a.a==null?-1:a.a)) || String(a.h||'').toLowerCase().localeCompare(String(b.h||'').toLowerCase()); });
       can=can && L.some(function(x){ return !!x.id; });
-      ask((can?'Add accounts to Warming · ':'Queue · ')+e(k), (can?'':'<style>#dfd-no{display:none}</style>')+'<p>'+o.n+' created and not started yet · '+o.ready+' ready (at least 4 days old). Oldest first.'+(can?' Tick the ones to start: they move to Warming on this team\'s sheet.':'')+'</p>'+
-        (can?'<div style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:12.5px"><span>Take the oldest</span><input type="text" id="dfd-qn" inputmode="numeric" style="width:64px" placeholder="0" oninput="DFD.qPick(this.value)" aria-label="How many accounts to start"><span>ready accounts</span><span id="dfd-qc" style="margin-left:auto;font-weight:800">0 picked</span></div>':'')+
+      /* Reddit Central names who on that shift gets the accounts; the client portal never sees a name — its server gives them to that shift's person with the fewest accounts */
+      var ST=(can && typeof H.staff==='function')?(H.staff(k, sh)||[]).slice().sort(function(a,b){ return (a.n||0)-(b.n||0); }):null, none=(ST && !ST.length); if(none) can=false;
+      var shl=sh?(' · '+sh+' shift'):'';
+      ask((add?'Add accounts to Warming · ':'Queue · ')+e(k)+(add?e(shl):''), (can?'':'<style>#dfd-no{display:none}</style>')+'<p>'+o.n+' created and not started yet · '+o.ready+' ready (at least 4 days old). Oldest first.'+(can?' Tick the ones to start: they move to Warming'+(sh?' on the '+e(sh)+' shift':'')+' of this team\'s sheet.':'')+(none?' <b>Nobody on the '+e(sh||'')+' shift works this team yet, so there is no one to give them to.</b>':'')+'</p>'+
+        (can?'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px;font-size:12.5px"><span>Take the oldest</span><input type="text" id="dfd-qn" inputmode="numeric" style="width:64px" placeholder="0" oninput="DFD.qPick(this.value)" aria-label="How many accounts to start"><span>ready accounts</span><span id="dfd-qc" style="margin-left:auto;font-weight:800">0 picked</span></div>'+
+          (ST?'<div style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:12.5px"><span style="white-space:nowrap">Give them to</span><select id="dfd-qt" aria-label="Who works these accounts">'+ST.map(function(x){ return '<option value="'+e(x.id)+'">'+e(x.name||x.id)+' · '+(x.n||0)+' account'+(x.n===1?'':'s')+' now</option>'; }).join('')+'</select></div>':''):'')+
         '<div class="dfd-ql"><table><thead><tr>'+(can?'<th></th>':'')+'<th>#</th><th>Username</th><th>Age</th><th></th></tr></thead><tbody>'+L.map(function(x,i){ var rd=(x.a!=null&&x.a>=4); return '<tr>'+(can?'<td><input type="checkbox" class="dfd-qx" value="'+e(x.id||'')+'" data-r="'+(rd?1:0)+'" onchange="DFD.qCount()" aria-label="Start '+e(x.h||'')+'"></td>':'')+'<td>'+(i+1)+'</td><td><b>'+e(x.h||'')+'</b></td><td>'+(x.a==null||x.a<0?'—':x.a+' day'+(x.a===1?'':'s'))+'</td><td>'+(rd?'<span class="dfd-p g">Ready</span>':'<span class="dfd-p n">Not yet</span>')+'</td></tr>'; }).join('')+'</tbody></table></div>',
         can?'Move to Warming':'Close', function(){ if(!can) return; var ids=[]; Array.prototype.forEach.call(document.querySelectorAll('.dfd-qx'), function(c){ if(c.checked && c.value) ids.push(c.value); });
           if(!ids.length) return err('Tick at least one account.'); if(ids.length>30) return err('30 at a time at most — you picked '+ids.length+'.');
-          act('start', null, ids, ids.length+' account'+(ids.length===1?'':'s')+' moved to Warming'); }); },
+          var to=''; if(ST){ var se=document.getElementById('dfd-qt'); to=se?String(se.value||''):''; if(!to) return err('Pick who gets these accounts.'); }
+          act('start', null, { ids:ids, sh:(sh||''), tab:k, to:to }, ids.length+' account'+(ids.length===1?'':'s')+' moved to Warming'+(sh?' · '+sh+' shift':'')); }); },
     qPick:function(v){ var n=Math.max(0, parseInt(v,10)||0), i=0; Array.prototype.forEach.call(document.querySelectorAll('.dfd-qx'), function(c){ if(c.getAttribute('data-r')==='1' && i<n){ c.checked=true; i++; } else c.checked=false; }); api.qCount(); },
     qCount:function(){ var n=0; Array.prototype.forEach.call(document.querySelectorAll('.dfd-qx'), function(c){ if(c.checked) n++; }); var x=document.getElementById('dfd-qc'); if(x) x.textContent=n+' picked'; },
     fold:function(g){ S.shut[g]=!S.shut[g]; done(); },
@@ -3070,12 +3075,14 @@ var DFD=(function(){
         S.qn=qn;   // kept for the click: a team's pill opens the list of its queued accounts
         var qk=T.map(function(t){ return t.n; }).concat(['Other models','No model yet']).filter(function(k){ return (qn[k] || T.some(function(t){ return t.n===k; })) && (!S.tab || k===tabName(S.tab)); });
         if(qk.length) h+='<div class="dfd-r"><i title="Created, not started yet">Queue</i><div>'+qk.map(function(k){ var o=qn[k]||{ n:0, ready:0 }, c='dfd-p '+(o.ready<5?'b':(o.ready<15?'w':'g')), t=e(k)+' · '+o.n+' queued · '+o.ready+' ready';
-          return (o.list && o.list.length)?'<button class="'+c+' dfd-qb" onclick="DFD.queue(\''+q(k)+'\')" title="See the accounts in this queue">'+t+'</button>':'<span class="'+c+'" title="Created and not started yet. Ready = at least 4 days old.">'+t+'</span>'; }).join('')+'<span class="nt">click a team to see its accounts · ready = 4+ days old</span></div></div>';
+          return (o.list && o.list.length)?'<button class="'+c+' dfd-qb" onclick="DFD.queue(\''+q(k)+'\')" title="See the accounts in this queue">'+t+'</button>':'<span class="'+c+'" title="Created and not started yet. Ready = at least 4 days old.">'+t+'</span>'; }).join('')+'<span class="nt">click a team to see its accounts · add them at the bottom of a shift · ready = 4+ days old</span></div></div>';
       }
       h+='</div>';
       var cols=['Day','Username','Password','State','Model'].concat(names?['VA']:[]).concat(['1st','2nd','Karma','Followers','Name','Bio','Profile post','Link','Email','']);
       h+='<div class="dfd-w"><table class="dfd-t"><thead><tr>'+cols.map(function(c){ return '<th>'+c+'</th>'; }).join('')+'</tr></thead><tbody>';
       /* like the sheets: the morning shift's accounts first, then the night shift's — each with Posting, Location, Comment Farming, Warming */
+      /* at the bottom of each shift of a team's sheet: add accounts from the team's queue to that shift (they start in Warming) — the manual replenish */
+      var aq=(S.tab && qOn && H.canStart && S.qn && !ql)?S.qn[tabName(S.tab)]:null; if(aq && !(aq.list && aq.list.length)) aq=null;
       var SEC=(typeof H.shift==='function')?[['morning','Morning shift'],['night','Night shift']]:[['','']];
       SEC.forEach(function(sc){
         var sl=sc[0]?list.filter(function(r){ return (H.shift(r)==='night'?'night':'morning')===sc[0]; }):list;
@@ -3107,10 +3114,8 @@ var DFD=(function(){
             '<td class="m">'+e(r.em||r.email||'')+'</td><td>'+mv+'</td></tr>';
         });
       });
+        if(aq) h+='<tr class="a"><td colspan="'+cols.length+'"><button class="dfd-b go" onclick="DFD.queue(\''+q(tabName(S.tab))+'\',\''+sc[0]+'\')">+ Add accounts'+(sc[0]?' to the '+sc[0]+' shift':'')+'</button><span class="m" style="margin-left:10px">'+aq.n+' in the queue for '+e(tabName(S.tab))+' · '+aq.ready+' ready · they start in Warming'+(sc[0]?' on the '+sc[0]+' shift':'')+'</span></td></tr>';
       });
-      /* at the very bottom of a team's sheet: add accounts from its queue (they start in Warming) — the manual replenish */
-      var aq=(S.tab && qOn && H.canStart && S.qn)?S.qn[tabName(S.tab)]:null;
-      if(aq && aq.list && aq.list.length && !ql) h+='<tr class="a"><td colspan="'+cols.length+'"><button class="dfd-b go" onclick="DFD.queue(\''+q(tabName(S.tab))+'\')">+ Add accounts</button><span class="m" style="margin-left:10px">'+aq.n+' in the queue for '+e(tabName(S.tab))+' · '+aq.ready+' ready · they start in Warming</span></td></tr>';
       h+='</tbody></table></div>';
       var G2=H.groups()||[];
       if(G2.length) h+='<div class="dfd-c"><h4>Comment farming subreddit lists</h4><div class="dfd-g">'+G2.map(function(g){ return '<div><span class="dfd-dot" style="background:'+(COL[g.k]||'#939393')+'"></span><b>'+e(g.n)+'</b><small>'+(g.t==='nsfw'?'NSFW comment farming':'SFW comment farming')+'</small>'+(admin?' <button class="dfd-b xs" style="float:right" onclick="DFD.grp(\''+q(g.k)+'\')">Edit</button>':'')+'<p>'+((g.subs||[]).map(e).join(' · ')||'<span class="m">No subreddits yet</span>')+'</p></div>'; }).join('')+'</div></div>';
@@ -3123,7 +3128,7 @@ var DFD=(function(){
 /* ── Dashboard host (Dec 26): the client portal feeds the shared DFD block from the Client API. No staff names. ── */
 var DASH={ rows:null, at:0, busy:false, err:'', models:[], groups:[], tabs:[], today:'', has:{} };
 var DASH_TABS=[{n:'Arya & Kaia',m:['Arya & Kaia']},{n:'Arya & Kaia 2',m:['Jade & Arya']},{n:'Stella & Capri',m:['Capri/Stella']},{n:'Izzy & Layla',m:['Izzy/Layla']},{n:'Nikki',m:['Nikki']}];
-var DASH_ERR={ MODEL_NOT_ALLOWED:'That model is not on the list.', WRONG_PHASE:'This account is not in the right phase for that.', NEEDS_MODEL:'Pick the model first.', NOT_FOUND:'That account is no longer in the flow — refresh.', BUSY:'The server is busy — try again in a moment.', BAD_STATE:'Pick a state from the list.', EMPTY:'Enter the password first.', SIGNED_OUT:'Your session ended — sign in again.' };
+var DASH_ERR={ NO_STAFF:'Nobody on that shift works this team yet — message your JMB account manager.', MODEL_NOT_ALLOWED:'That model is not on the list.', WRONG_PHASE:'This account is not in the right phase for that.', NEEDS_MODEL:'Pick the model first.', NOT_FOUND:'That account is no longer in the flow — refresh.', BUSY:'The server is busy — try again in a moment.', BAD_STATE:'Pick a state from the list.', EMPTY:'Enter the password first.', SIGNED_OUT:'Your session ended — sign in again.' };
 async function dashLoad(force){
   if(DASH.busy || (!force && DASH.at && Date.now()-DASH.at<20000)) return; DASH.busy=true;
   try{ var d=await capi({ action:'dash', t:TOKEN, ws:WS }, 45000);
@@ -3133,7 +3138,7 @@ async function dashLoad(force){
   DASH.at=Date.now(); DASH.busy=false; if(VIEW==='dash') renderView();
 }
 async function dashAct(kind, id, val){
-  try{ var d=await capi({ action:'dash_act', t:TOKEN, ws:WS, kind:kind, id:(id||''), val:(Array.isArray(val)?val.join(','):val) }, 45000);
+  try{ var d=await capi({ action:'dash_act', t:TOKEN, ws:WS, kind:kind, id:(id||''), val:((kind==='start' && val && Array.isArray(val.ids))?val.ids.join(','):val), sh:((kind==='start' && val)?(val.sh||''):''), tab:((kind==='start' && val)?(val.tab||''):'') }, 45000);
     if(d && d.ok){ await dashLoad(true); return { ok:true }; }
     return { ok:false, msg:DASH_ERR[d&&d.error]||'Could not save — try again.' };
   }catch(e){ return { ok:false, msg:'Could not reach the server — try again.' }; }
@@ -3142,7 +3147,7 @@ function vDashC(){
   if(!DASH.rows){ dashLoad(false); return '<div class="card empty">'+(DASH.err?(DASH.err==='UNKNOWN_ACTION'?'The dashboard is being set up — it opens by itself once the update is live.':'Could not load the dashboard — retrying.'):'<span class="cl-spin"></span> Loading the dashboard…')+'</div>'; }
   dashLoad(false);
   DFD.host={ rows:function(){ return DASH.rows; }, today:function(){ return DASH.today||today(); }, models:function(){ return DASH.models; }, groups:function(){ return DASH.groups; }, tabs:function(){ return DASH.tabs; }, queue:(DASH.queue?function(meth){ return DASH.queue.filter(function(x){ return !meth || x.mt===meth; }); }:null), method:(DASH.rows.some(function(r){ return !!r.mt; })?function(r){ return r.mt==='farm'?'farm':'blaze'; }:null), flowOn:function(){ return !!DASH.flow; }, shift:(DASH.rows.some(function(r){ return !!r.sh; })?function(r){ return r.sh==='night'?'night':'morning'; }:null),
-    admin:false, canBulk:false, canPw:true, canStart:(String(DASH.build||'')>='cl-2026-12-27b'), vaName:null, tick:function(r, n){ return !!r['t'+n]; }, has:function(id){ return !!DASH.has[id]; },
+    admin:false, canBulk:false, canPw:true, canStart:(String(DASH.build||'')>='cl-2026-12-27c'), vaName:null, tick:function(r, n){ return !!r['t'+n]; }, has:function(id){ return !!DASH.has[id]; },
     pw:async function(id){ try{ var d=await capi({ action:'dash_pw', t:TOKEN, ws:WS, id:id }, 30000); return (d && d.ok)?String(d.pw||''):null; }catch(e){ return null; } },
     act:dashAct, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };
   return DFD.render();
