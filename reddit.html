@@ -1905,7 +1905,7 @@ var DFD=(function(){
     render:function(){
       css(); var H=api.host; if(!H) return ''; try{ setTimeout(fit, 0); }catch(_e){}
       var flow=!!(typeof H.flowOn==='function'?H.flowOn():H.flowOn);
-      var td=H.today(), all=(H.rows()||[]).filter(function(r){ return r && grp(r); }), admin=!!H.admin, names=(typeof H.vaName==='function');
+      var td=H.today(), all=(H.rows()||[]).filter(function(r){ return r && grp(r); }), admin=!!H.admin, ro=!!H.ro, noPw=(!!H.ro && !H.pw), names=(typeof H.vaName==='function');
       /* Blaze accounts and the phone farm (Vysor) accounts are two sets — a switch picks which one is on screen */
       var hasM=(typeof H.method==='function'), mc={ blaze:0, farm:0 }, mOf=function(r){ return H.method(r)==='blaze'?'blaze':'farm'; };
       if(hasM){ all.forEach(function(r){ mc[mOf(r)]++; }); if(!mc[S.meth]) S.meth=mc.blaze?'blaze':'farm'; all=all.filter(function(r){ return mOf(r)===S.meth; }); }
@@ -1930,7 +1930,7 @@ var DFD=(function(){
       var ready=rows.filter(function(r){ var g=grp(r), k=karma(r); return (g==='cf'||g==='warm') && k!=null && k>=50; }).length;
       var nopw=(H.has && admin)?rows.filter(function(r){ return !H.has(r.id); }).length:0;
       var about=(flow?'Automatic moves are on (Blaze accounts): Warming goes to Comment Farming after a day, 50 karma moves an account to Location Assigned Comments, and it goes to posting when you move it or after 7 days.':'Automatic moves are off: an account changes phase only when someone moves it.')+' The two session boxes tick as the team works and clear when they end their day.';
-      var h='<div class="dfd"><div class="dfd-h"><h2 title="'+e(about)+'">Dashboard</h2>'+
+      var h='<div class="dfd"><div class="dfd-h"><h2 title="'+e(about)+'">'+e(H.title||'Dashboard')+'</h2>'+
         /* which set of accounts is on screen — its own switch beside the title, apart from the team tabs below */
         ((hasM && mc.blaze && mc.farm)?'<div class="dfd-sw" role="group" aria-label="Account set"><i>Showing</i><button class="'+(S.meth==='blaze'?'on':'')+'" onclick="DFD.setMeth(\'blaze\')">Blaze accounts<b>'+mc.blaze+'</b></button><button class="'+(S.meth==='farm'?'on':'')+'" onclick="DFD.setMeth(\'farm\')">Phone farm (Vysor)<b>'+mc.farm+'</b></button></div>':'')+'<small title="'+e(about)+'">'+(flow?'Automatic moves on':'Automatic moves off')+' · sessions tick as the team works</small>'+
         '<input class="dfd-in" id="dfd-q" type="search" placeholder="Search username, state, name" value="'+e(S.q)+'" oninput="DFD.setQ(this.value)" style="width:200px" aria-label="Search accounts">'+
@@ -1957,7 +1957,7 @@ var DFD=(function(){
       h+='<div class="dfd-c dfd-s"><div class="dfd-r"><i>Accounts</i>'+stats+'</div>'+
         (Object.keys(byV).length?'<div class="dfd-r"><i title="Two sessions per account each shift">Per VA</i><div>'+Object.keys(byV).sort(function(a,b){ return byV[b].due-byV[a].due || a.localeCompare(b); }).map(function(k){ var o=byV[k]; return '<span class="dfd-p '+(o.due&&o.dn>=o.due?'g':'n')+'" title="'+o.n+' account'+(o.n===1?'':'s')+' · '+o.due+' sessions this shift · '+o.dn+' done"><b>'+e(k)+'</b> · '+o.dn+' / '+o.due+' sessions · '+o.n+' acct'+(o.n===1?'':'s')+'</span>'; }).join('')+'</div></div>':'')+
         (mk.length?'<div class="dfd-r"><i>Per team</i><div>'+mk.map(function(k){ var o=byM[k]; return '<span class="dfd-p '+(o.due&&o.dn>=o.due?'g':'n')+'">'+e(k)+' · '+o.dn+' / '+o.due+'</span>'; }).join('')+'</div></div>':'');
-      var tx=function(id, kind, v){ v=String(v||''); return '<td style="max-width:150px;overflow:hidden;text-overflow:ellipsis"><span class="dfd-lk'+(v?'':' m')+'" onclick="DFD.text(\''+id+'\',\''+kind+'\')" title="'+e(v)+'">'+e(v?(v.length>26?v.slice(0,25)+'…':v):'add')+'</span></td>'; };
+      var tx=function(id, kind, v){ v=String(v||''); if(ro) return '<td style="max-width:150px;overflow:hidden;text-overflow:ellipsis" title="'+e(v)+'">'+(v?e(v.length>26?v.slice(0,25)+'…':v):'<span class="m">—</span>')+'</td>'; return '<td style="max-width:150px;overflow:hidden;text-overflow:ellipsis"><span class="dfd-lk'+(v?'':' m')+'" onclick="DFD.text(\''+id+'\',\''+kind+'\')" title="'+e(v)+'">'+e(v?(v.length>26?v.slice(0,25)+'…':v):'add')+'</span></td>'; };
       /* the queue: accounts created and not started yet, per team — so it is clear when it is time to create again */
       var qOn=(typeof H.queue==='function') && (!hasM || S.meth==='blaze');   // only Blaze accounts are created ahead — the phone farm has no queue
       var QL=qOn?(H.queue('blaze')||[]):[];
@@ -1969,7 +1969,7 @@ var DFD=(function(){
           return (o.list && o.list.length)?'<button class="'+c+' dfd-qb" onclick="DFD.queue(\''+q(k)+'\')" title="See the accounts in this queue">'+t+'</button>':'<span class="'+c+'" title="Created and not started yet. Ready = at least 4 days old.">'+t+'</span>'; }).join('')+'<span class="nt">click a team to see its accounts · add them at the bottom of a shift · ready = 4+ days old</span></div></div>';
       }
       h+='</div>';
-      var cols=['Day','Username','Password','State','Model'].concat(names?['VA']:[]).concat(['1st','2nd','Karma','Followers','Name','Bio','Profile post','Link','Email','']);
+      var cols=['Day','Username'].concat(noPw?[]:['Password']).concat(['State','Model']).concat(names?['VA']:[]).concat(['1st','2nd','Karma','Followers','Name','Bio','Profile post','Link','Email','']);
       h+='<div class="dfd-w"><table class="dfd-t"><thead><tr>'+cols.map(function(c){ return '<th>'+c+'</th>'; }).join('')+'</tr></thead><tbody>';
       /* like the sheets: the morning shift's accounts first, then the night shift's — each with Posting, Location, Comment Farming, Warming */
       /* at the bottom of each shift of a team's sheet: add accounts from the team's queue to that shift (they start in Warming) — the manual replenish */
@@ -1990,17 +1990,17 @@ var DFD=(function(){
           var pwCell=!H.pw?'<span class="m">—</span>':(pwShown?'<span class="dfd-mono">'+e(S.pw[r.id]||'(empty)')+'</span> <button class="dfd-b xs" onclick="DFD.pwCopy(\''+id+'\')">Copy</button> <button class="dfd-b xs" onclick="DFD.pw(\''+id+'\')">Hide</button>'
             :(has?'<span class="dfd-mono" aria-label="hidden">••••••</span> <button class="dfd-b xs" onclick="DFD.pw(\''+id+'\')">Show</button>':'<span class="m">none</span>')+(H.canPw?' <button class="dfd-b xs" onclick="DFD.pwEdit(\''+id+'\')">'+(has?'Edit':'Add')+'</button>':''));
           var one=single(mdl);
-          var mdlCell=(g==='loc'||g==='post'||g==='nsfw')?'<select class="dfd-sel'+(g==='loc'&&!one?' need':'')+'" onchange="DFD.model(\''+id+'\',this.value)" aria-label="Model for '+e(r.handle)+'">'+(one?'':'<option value="" selected>'+(mdl?'Pick one · '+e(mdl):'Pick a model')+'</option>')+optsFor(r).map(function(x){ return '<option'+(one&&x.toLowerCase()===mdl.toLowerCase()?' selected':'')+'>'+e(x)+'</option>'; }).join('')+'</select>':(mdl?e(mdl):'<span class="m">—</span>');
-          var stCell=(g==='loc'||g==='post')?(m.state?'<span class="dfd-lk" onclick="DFD.state(\''+id+'\')" title="Change the state">'+e(m.state)+'</span>':(one?'<span class="dfd-lk m" onclick="DFD.state(\''+id+'\')">assigning…</span>':'<span class="m">after the model</span>')):(m.state?e(m.state):'');
-          var mv=(g==='loc')?'<button class="dfd-b xs go" '+(one?'':'disabled title="Pick the model first"')+' onclick="DFD.move(\''+id+'\')">To posting</button>':(g==='nsfw'?'<button class="dfd-b xs go" onclick="DFD.move(\''+id+'\')">To posting</button>':(g==='cf'?'<button class="dfd-b xs" onclick="DFD.nsfw(\''+id+'\')" title="Optional: NSFW Comment Farming before posting">NSFW</button>':''));
+          var mdlCell=(!ro && (g==='loc'||g==='post'||g==='nsfw'))?'<select class="dfd-sel'+(g==='loc'&&!one?' need':'')+'" onchange="DFD.model(\''+id+'\',this.value)" aria-label="Model for '+e(r.handle)+'">'+(one?'':'<option value="" selected>'+(mdl?'Pick one · '+e(mdl):'Pick a model')+'</option>')+optsFor(r).map(function(x){ return '<option'+(one&&x.toLowerCase()===mdl.toLowerCase()?' selected':'')+'>'+e(x)+'</option>'; }).join('')+'</select>':(mdl?e(mdl):'<span class="m">—</span>');
+          var stCell=(!ro && (g==='loc'||g==='post'))?(m.state?'<span class="dfd-lk" onclick="DFD.state(\''+id+'\')" title="Change the state">'+e(m.state)+'</span>':(one?'<span class="dfd-lk m" onclick="DFD.state(\''+id+'\')">assigning…</span>':'<span class="m">after the model</span>')):(m.state?e(m.state):'');
+          var mv=ro?'':(g==='loc')?'<button class="dfd-b xs go" '+(one?'':'disabled title="Pick the model first"')+' onclick="DFD.move(\''+id+'\')">To posting</button>':(g==='nsfw'?'<button class="dfd-b xs go" onclick="DFD.move(\''+id+'\')">To posting</button>':(g==='cf'?'<button class="dfd-b xs" onclick="DFD.nsfw(\''+id+'\')" title="Optional: NSFW Comment Farming before posting">NSFW</button>':''));
           var tk=function(n){ return p>=n?'<span class="dfd-ck'+(H.tick(r,n)?' y':'')+'" title="'+(H.tick(r,n)?'Done':'Not done yet')+'"></span>':'<span class="m">—</span>'; };
           h+='<tr><td style="border-left:5px solid '+PC[g][2]+'">'+(d.t?e(d.t):'<span class="m">—</span>')+'</td>'+
             '<td>'+(tag&&COL[tag]?'<span class="dfd-dot" style="background:'+COL[tag]+'" title="'+e(tag)+' list"></span>':'')+'<b>'+e(r.handle)+'</b>'+((g==='tb'||g==='rec')&&m.prev?' <span class="m">· was '+e(m.prev)+'</span>':'')+'</td>'+
-            '<td>'+pwCell+'</td><td>'+stCell+'</td><td>'+mdlCell+'</td>'+(names?'<td class="m">'+e(H.vaName(r))+((H.vaAlias && H.vaAlias(r))?' <span style="opacity:.7">· '+e(H.vaAlias(r))+'</span>':'')+'</td>':'')+
+            (noPw?'':'<td>'+pwCell+'</td>')+'<td>'+stCell+'</td><td>'+mdlCell+'</td>'+(names?'<td class="m">'+e(H.vaName(r))+((H.vaAlias && H.vaAlias(r))?' <span style="opacity:.7">· '+e(H.vaAlias(r))+'</span>':'')+'</td>':'')+
             '<td>'+tk(1)+'</td><td>'+tk(2)+'</td>'+
             '<td>'+(k==null?'<span class="m">—</span>':k.toLocaleString())+(dl?'<span class="'+(dl>0?'dfd-up':'dfd-dn')+'">'+(dl>0?'+':'')+dl+'</span>':'')+'</td>'+
             '<td>'+(m.fol!=null&&m.fol!==''?Number(m.fol).toLocaleString():'<span class="m">—</span>')+'</td>'+
-            '<td><span class="dfd-lk'+(m.dn?'':' m')+'" onclick="DFD.name(\''+id+'\')">'+e(m.dn||'add')+'</span></td>'+
+            (ro?'<td>'+(m.dn?e(m.dn):'<span class="m">—</span>')+'</td>':'<td><span class="dfd-lk'+(m.dn?'':' m')+'" onclick="DFD.name(\''+id+'\')">'+e(m.dn||'add')+'</span></td>')+
             tx(id,'bio',m.bio)+tx(id,'ppost',m.ppost)+tx(id,'link',m.plink)+
             '<td class="m">'+e(r.em||r.email||'')+'</td><td>'+mv+'</td></tr>';
         });
@@ -2078,8 +2078,14 @@ async function dfAct(kind, id, val){
   return { ok:false };
 }
 function vDash(){
-  if(!isAdmin()) return '<div class="card empty">The dashboard is for the admin.</div>';
   if(!ALL[DF_BASE]) return '<div class="card empty">Loading the accounts…</div>';
+  if(!isAdmin()){   /* Dec 28 (Jeth): each VA sees their own accounts the way the client sees them — a look only, in place of their Google Sheet */
+    var me=myId(), mine=function(){ return dfRows().filter(function(r){ return worksFor(r)===me || owner(r)===me; }); };
+    DFD.host={ title:'My dashboard', ro:true, rows:mine, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, owner:function(r){ return owner(r); }, method:function(r){ return dfBlaze(r)?'blaze':'farm'; },
+      shift:function(r){ return SHIFTOF[worksFor(r)]==='night'?'night':'morning'; }, admin:false, flowOn:function(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d' && CFG.df_on); },
+      tick:dfTick, has:function(){ return false; }, pw:null, act:null, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };
+    return DFD.render();
+  }
   var live=dfNew(), wait='This starts working once the backend rc-2026-12-26d is deployed.';
   if(live) dfHasLoad(false);
   DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, owner:function(r){ return owner(r); }, method:function(r){ return dfBlaze(r)?'blaze':'farm'; }, queue:dfQueue, canStart:live, staff:dfStaff, canAlias:dfAliasLive(), people:dfPeople, vaAlias:function(r){ return dfAlias(worksFor(r)); }, shift:function(r){ return SHIFTOF[worksFor(r)]==='night'?'night':'morning'; }, admin:true, canBulk:live, canPw:live, canFlow:!!(BE_BUILD && BE_BUILD>='rc-2026-12-26d'), flowOn:function(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d' && CFG.df_on); },
@@ -2094,7 +2100,7 @@ function tabsFor(){
   /* Dec 27 (Jeth): fewer tabs — only what is used every day. Admin: Insights sits inside Accounts, iPhones inside Settings,
      Subreddits and Productivity & QA are hidden for now. The SOP guide is a button on Today, for everyone. */
   if(isAdmin()) return [['today','Today'],['accounts','Accounts'],['dash','Dashboard'],['health','Health check'],['settings','Settings']];
-  return [['today','Today'],['accounts','Accounts'],['subs','Subreddits'],['phones','iPhones'],['health','Health check']];   // every VA does the daily cross-check
+  return [['today','Today'],['dash','My dashboard'],['accounts','Accounts'],['subs','Subreddits'],['phones','iPhones'],['health','Health check']];   // every VA does the daily cross-check
 }
 function viewOk(v){ if(tabsFor().some(function(x){ return x[0]===v; })) return true; if(v==='sop') return true; return isAdmin() && (v==='insights' || v==='phones'); }
 function tabParent(v){ return isAdmin()?(v==='insights'?'accounts':(v==='phones'?'settings':v)):v; }
