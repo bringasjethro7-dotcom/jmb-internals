@@ -2070,7 +2070,9 @@ async function dfAct(kind, id, val){
     if(kind==='start'){   /* the manual replenish: queued accounts start in Warming */
       var ids=(val && Array.isArray(val.ids))?val.ids:[], to=String((val && val.to)||'').trim(), okN=0, bad=null; if(!to) return { ok:false, msg:'Pick who gets these accounts.' };
       for(var qi=0; qi<ids.length; qi++){ var qr=rowById(ids[qi]); if(!qr || !(qr.status==='new'||qr.status==='creation'||qr.status==='creationstandby')) continue;
-        var qd=await upd(ids[qi], { status:'warming', assigned_to:to.toUpperCase(), meta_patch:JSON.stringify({ pstart:today() }) }); if(qd && qd.ok) okN++; else bad=qd; }
+        /* Dec 28: hand it over first, then start it — sent together, one account of eight kept its old person */
+        if(owner(qr)!==to.toLowerCase()){ var qa=await upd(ids[qi], { assigned_to:to.toUpperCase() }); if(!(qa && qa.ok)){ bad=qa; continue; } }
+        var qd=await upd(ids[qi], { status:'warming', meta_patch:JSON.stringify({ pstart:today() }) }); if(qd && qd.ok) okN++; else bad=qd; }
       EVENTS_AT=0; await loadAll(true);
       return okN?{ ok:true, msg:okN+' account'+(okN===1?'':'s')+' moved to Warming'+(okN<ids.length?' · '+(ids.length-okN)+' could not be moved':'') }:R(bad||{ ok:false });
     }
