@@ -1328,6 +1328,10 @@ function wdayOf(empId){
      older than the current night window is stale and no longer holds the day. */
   var _night=SHIFTOF[k]==='night';
   if(a && a.open && /^\d{4}-\d{2}-\d{2}$/.test(a.d||'') && a.d>=dAdd(f,_night?0:-1) && a.d<=dAdd(f,1)) r=a.d;   // clocked in now → that shift's date
+  /* Dec 28 (Jeth, Paulyn): a night VA who times in AFTER midnight (12:30 AM) gets an attendance row dated the next calendar
+     day. Her sessions were then stamped as tomorrow night's, so the next evening they still read as done and nothing reset.
+     Before noon, a night shift's open time-in dated a day ahead of the night window is still last night's shift. */
+  if(_night && r===dAdd(f,1)){ var _hr=24; try{ _hr=parseInt(new Intl.DateTimeFormat('en-GB',{ timeZone:'Asia/Manila', hour:'2-digit', hour12:false }).format(new Date()),10); }catch(_h){} if(_hr<12) r=f; }
   _WD[k]=r; return r;
 }
 function myDay(){ return wdayOf(myId()); }
