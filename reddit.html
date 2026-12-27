@@ -1879,6 +1879,10 @@ var DFD=(function(){
           act('start', null, { ids:ids, sh:(sh||''), tab:k, to:to }, ids.length+' account'+(ids.length===1?'':'s')+' moved to Warming'+(sh?' · '+sh+' shift':'')); }); },
     qPick:function(v){ var n=Math.max(0, parseInt(v,10)||0), i=0; Array.prototype.forEach.call(document.querySelectorAll('.dfd-qx'), function(c){ if(c.getAttribute('data-r')==='1' && i<n){ c.checked=true; i++; } else c.checked=false; }); api.qCount(); },
     qCount:function(){ var n=0; Array.prototype.forEach.call(document.querySelectorAll('.dfd-qx'), function(c){ if(c.checked) n++; }); var x=document.getElementById('dfd-qc'); if(x) x.textContent=n+' picked'; },
+    /* the screen name the client sees for each person (Reddit Central only) — the client portal shows this and nothing else about them */
+    alias:function(){ var H=api.host; if(!H || !H.people) return; var P=H.people()||[];
+      ask('Screen names for the client', '<p>The client sees the screen name in the VA column, never the real name. Leave one empty and the client sees nothing for that person.</p><div class="dfd-ql"><table><thead><tr><th>Person</th><th>Accounts</th><th>Screen name</th></tr></thead><tbody>'+P.map(function(x,i){ return '<tr><td>'+e(x.name)+'</td><td>'+(x.n||0)+'</td><td><input type="text" class="dfd-al" data-id="'+e(x.id)+'" maxlength="30" value="'+e(x.alias||'')+'" aria-label="Screen name for '+e(x.name)+'"></td></tr>'; }).join('')+'</tbody></table></div>', 'Save', function(){
+        var m={}; Array.prototype.forEach.call(document.querySelectorAll('.dfd-al'), function(c){ var v=String(c.value||'').replace(/\s+/g,' ').trim(); if(v) m[c.getAttribute('data-id')]=v; }); act('alias', null, m, 'Screen names saved'); }); },
     fold:function(g){ S.shut[g]=!S.shut[g]; done(); },
     model:function(id, v){ act('model', id, v, v?'Model set — the state is being assigned':'Model cleared'); },
     move:function(id){ var r=find(id); if(!r) return; ask('Move '+e(r.handle)+' to Day 1 Posting?', '<p>It starts posting on its next session. This is the move you would otherwise make in the sheet.</p>', 'Move to posting', function(){ act('move', id, null, r.handle+' → Day 1 Posting'); }); },
@@ -1929,7 +1933,7 @@ var DFD=(function(){
         /* which set of accounts is on screen — its own switch beside the title, apart from the team tabs below */
         ((hasM && mc.blaze && mc.farm)?'<div class="dfd-sw" role="group" aria-label="Account set"><i>Showing</i><button class="'+(S.meth==='blaze'?'on':'')+'" onclick="DFD.setMeth(\'blaze\')">Blaze accounts<b>'+mc.blaze+'</b></button><button class="'+(S.meth==='farm'?'on':'')+'" onclick="DFD.setMeth(\'farm\')">Phone farm (Vysor)<b>'+mc.farm+'</b></button></div>':'')+'<small title="'+e(about)+'">'+(flow?'Automatic moves on':'Automatic moves off')+' · sessions tick as the team works</small>'+
         '<input class="dfd-in" id="dfd-q" type="search" placeholder="Search username, state, name" value="'+e(S.q)+'" oninput="DFD.setQ(this.value)" style="width:200px" aria-label="Search accounts">'+
-        (admin&&H.canBulk?'<button class="dfd-b" onclick="DFD.bulk()">Paste passwords</button>':'')+(admin&&H.canFlow?(flow?'<button class="dfd-b" onclick="DFD.run()" title="Apply the automatic moves now instead of waiting for the next refresh">Run the rules now</button><button class="dfd-b on" onclick="DFD.flow(0)" title="Stop the automatic moves">Automatic moves: on</button>':'<button class="dfd-b" onclick="DFD.flow(1)" title="Nothing moves by itself until you turn this on">Automatic moves: off</button>'):'')+'</div>';
+        (admin&&H.canAlias?'<button class="dfd-b" onclick="DFD.alias()" title="The name the client sees for each person — never the real name">Screen names</button>':'')+(admin&&H.canBulk?'<button class="dfd-b" onclick="DFD.bulk()">Paste passwords</button>':'')+(admin&&H.canFlow?(flow?'<button class="dfd-b" onclick="DFD.run()" title="Apply the automatic moves now instead of waiting for the next refresh">Run the rules now</button><button class="dfd-b on" onclick="DFD.flow(0)" title="Stop the automatic moves">Automatic moves: on</button>':'<button class="dfd-b" onclick="DFD.flow(1)" title="Nothing moves by itself until you turn this on">Automatic moves: off</button>'):'')+'</div>';
       h+='<div class="dfd-chips">';
       h+='<button class="dfd-b'+(!S.tab?' on':'')+'" onclick="DFD.setTab(\'\')">All · '+all.length+'</button>'+
         T.map(function(t){ return '<button class="dfd-b'+(S.tab===t.n?' on':'')+'" onclick="DFD.setTab(\''+q(t.n)+'\')">'+e(t.n)+' · '+(tcount[t.n]||0)+'</button>'; }).join('')+
@@ -1990,7 +1994,7 @@ var DFD=(function(){
           var tk=function(n){ return p>=n?'<span class="dfd-ck'+(H.tick(r,n)?' y':'')+'" title="'+(H.tick(r,n)?'Done':'Not done yet')+'"></span>':'<span class="m">—</span>'; };
           h+='<tr><td style="border-left:5px solid '+PC[g][2]+'">'+(d.t?e(d.t):'<span class="m">—</span>')+'</td>'+
             '<td>'+(tag&&COL[tag]?'<span class="dfd-dot" style="background:'+COL[tag]+'" title="'+e(tag)+' list"></span>':'')+'<b>'+e(r.handle)+'</b>'+((g==='tb'||g==='rec')&&m.prev?' <span class="m">· was '+e(m.prev)+'</span>':'')+'</td>'+
-            '<td>'+pwCell+'</td><td>'+stCell+'</td><td>'+mdlCell+'</td>'+(names?'<td class="m">'+e(H.vaName(r))+'</td>':'')+
+            '<td>'+pwCell+'</td><td>'+stCell+'</td><td>'+mdlCell+'</td>'+(names?'<td class="m">'+e(H.vaName(r))+((H.vaAlias && H.vaAlias(r))?' <span style="opacity:.7">· '+e(H.vaAlias(r))+'</span>':'')+'</td>':'')+
             '<td>'+tk(1)+'</td><td>'+tk(2)+'</td>'+
             '<td>'+(k==null?'<span class="m">—</span>':k.toLocaleString())+(dl?'<span class="'+(dl>0?'dfd-up':'dfd-dn')+'">'+(dl>0?'+':'')+dl+'</span>':'')+'</td>'+
             '<td>'+(m.fol!=null&&m.fol!==''?Number(m.fol).toLocaleString():'<span class="m">—</span>')+'</td>'+
@@ -2026,6 +2030,11 @@ function dfQueue(meth){
   return Object.keys(out).map(function(k){ return out[k]; });
 }
 /* who works a team's accounts on a shift — the people the Add accounts button can give queued accounts to (fewest accounts first in the list) */
+/* screen names (Dec 28, Jeth): the name the client sees for each person — saved in the settings as va_alias { employee id: screen name } */
+function dfAliasLive(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-27a'); }
+function dfAlias(w){ var m=(CFG && CFG.va_alias)||{}; return String(m[String(w||'').toLowerCase()]||''); }
+function dfPeople(){ var cnt={}; dfRows().forEach(function(r){ var w=worksFor(r); if(w) cnt[w]=(cnt[w]||0)+1; }); Object.keys((CFG && CFG.va_alias)||{}).forEach(function(w){ if(cnt[w]===undefined) cnt[w]=0; });
+  return Object.keys(cnt).map(function(w){ return { id:w, name:vaName(w), n:cnt[w], alias:dfAlias(w) }; }).sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); }); }
 function dfStaff(tab, sh){
   var R=dfRows().filter(function(r){ return dfBlaze(r); }), tb=DFD.tabsOfRows(R), cnt={};
   R.forEach(function(r){ if(tb[r.id]!==tab) return; var w=worksFor(r); if(!w || (sh && (SHIFTOF[w]==='night'?'night':'morning')!==sh)) return; cnt[w]=(cnt[w]||0)+1; });
@@ -2059,6 +2068,7 @@ async function dfAct(kind, id, val){
     if(kind==='pw'){ d=await apiPost({ action:'rc_pw_set', by:USER.id, id:id, pw:val }); if(d && d.ok) DF_HAS[id]=1; return R(d); }
     if(kind==='pwbulk'){ d=await apiPost({ action:'rc_pw_bulk', by:USER.id, text:val }); if(d && d.ok){ await dfHasLoad(true); return { ok:true, msg:d.saved+' password'+(d.saved===1?'':'s')+' saved'+((d.not_found&&d.not_found.length)?' · '+d.not_found.length+' username'+(d.not_found.length===1?'':'s')+' not found: '+d.not_found.slice(0,6).join(', ')+(d.not_found.length>6?'…':''):'') }; } return R(d); }
     if(kind==='group'){ d=await cfgWrite(function(c){ var G=JSON.parse(JSON.stringify((Array.isArray(c.cf_groups)&&c.cf_groups.length)?c.cf_groups:dfGroups())); G.forEach(function(g){ if(g.k===id) g.subs=val; }); c.cf_groups=G; }); return R(d); }
+    if(kind==='alias'){ if(!dfAliasLive()) return { ok:false, msg:'Saving screen names needs the backend rc-2026-12-27a.' }; d=await cfgWrite(function(c){ c.va_alias=(val && typeof val==='object')?val:{}; }); return R(d); }
     if(kind==='tabs'){ if(!dfTabsLive()) return { ok:false, msg:'Saving tabs needs the backend rc-2026-12-26c.' }; d=await cfgWrite(function(c){ c.dash_tabs=val; }); return R(d); }
     if(kind==='flow'){ d=await api({ action:'rc_flow_set', by:USER.id, on:(val?1:0) }); if(d && d.ok){ CFG.df_on=!!d.on; if(d.on) await loadAll(true); } return R(d); }
     if(kind==='run'){ d=await api({ action:'rc_flow_run', by:USER.id }); if(d && d.ok){ await loadAll(true); return { ok:true, msg:d.off?'The automatic moves are paused (df_off).':((d.moved||0)+' account'+(d.moved===1?'':'s')+' moved') }; } return R(d); }
@@ -2070,7 +2080,7 @@ function vDash(){
   if(!ALL[DF_BASE]) return '<div class="card empty">Loading the accounts…</div>';
   var live=dfNew(), wait='This starts working once the backend rc-2026-12-26d is deployed.';
   if(live) dfHasLoad(false);
-  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, owner:function(r){ return owner(r); }, method:function(r){ return dfBlaze(r)?'blaze':'farm'; }, queue:dfQueue, canStart:live, staff:dfStaff, shift:function(r){ return SHIFTOF[worksFor(r)]==='night'?'night':'morning'; }, admin:true, canBulk:live, canPw:live, canFlow:!!(BE_BUILD && BE_BUILD>='rc-2026-12-26d'), flowOn:function(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d' && CFG.df_on); },
+  DFD.host={ rows:dfRows, today:today, models:dfModels, groups:dfGroups, tabs:dfTabs, owner:function(r){ return owner(r); }, method:function(r){ return dfBlaze(r)?'blaze':'farm'; }, queue:dfQueue, canStart:live, staff:dfStaff, canAlias:dfAliasLive(), people:dfPeople, vaAlias:function(r){ return dfAlias(worksFor(r)); }, shift:function(r){ return SHIFTOF[worksFor(r)]==='night'?'night':'morning'; }, admin:true, canBulk:live, canPw:live, canFlow:!!(BE_BUILD && BE_BUILD>='rc-2026-12-26d'), flowOn:function(){ return !!(BE_BUILD && BE_BUILD>='rc-2026-12-26d' && CFG.df_on); },
     vaName:function(r){ return vaName(worksFor(r)); }, tick:dfTick, has:function(id){ return live?!!DF_HAS[id]:true; },
     pw:live?(async function(id){ try{ var d=await apiPost({ action:'rc_pw_get', by:USER.id, id:id }); return (d && d.ok)?String(d.pw||''):null; }catch(e){ return null; } }):null,
     act:live?dfAct:function(){ return Promise.resolve({ ok:false, msg:wait }); }, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };

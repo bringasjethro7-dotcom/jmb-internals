@@ -2997,6 +2997,10 @@ var DFD=(function(){
           act('start', null, { ids:ids, sh:(sh||''), tab:k, to:to }, ids.length+' account'+(ids.length===1?'':'s')+' moved to Warming'+(sh?' · '+sh+' shift':'')); }); },
     qPick:function(v){ var n=Math.max(0, parseInt(v,10)||0), i=0; Array.prototype.forEach.call(document.querySelectorAll('.dfd-qx'), function(c){ if(c.getAttribute('data-r')==='1' && i<n){ c.checked=true; i++; } else c.checked=false; }); api.qCount(); },
     qCount:function(){ var n=0; Array.prototype.forEach.call(document.querySelectorAll('.dfd-qx'), function(c){ if(c.checked) n++; }); var x=document.getElementById('dfd-qc'); if(x) x.textContent=n+' picked'; },
+    /* the screen name the client sees for each person (Reddit Central only) — the client portal shows this and nothing else about them */
+    alias:function(){ var H=api.host; if(!H || !H.people) return; var P=H.people()||[];
+      ask('Screen names for the client', '<p>The client sees the screen name in the VA column, never the real name. Leave one empty and the client sees nothing for that person.</p><div class="dfd-ql"><table><thead><tr><th>Person</th><th>Accounts</th><th>Screen name</th></tr></thead><tbody>'+P.map(function(x,i){ return '<tr><td>'+e(x.name)+'</td><td>'+(x.n||0)+'</td><td><input type="text" class="dfd-al" data-id="'+e(x.id)+'" maxlength="30" value="'+e(x.alias||'')+'" aria-label="Screen name for '+e(x.name)+'"></td></tr>'; }).join('')+'</tbody></table></div>', 'Save', function(){
+        var m={}; Array.prototype.forEach.call(document.querySelectorAll('.dfd-al'), function(c){ var v=String(c.value||'').replace(/\s+/g,' ').trim(); if(v) m[c.getAttribute('data-id')]=v; }); act('alias', null, m, 'Screen names saved'); }); },
     fold:function(g){ S.shut[g]=!S.shut[g]; done(); },
     model:function(id, v){ act('model', id, v, v?'Model set — the state is being assigned':'Model cleared'); },
     move:function(id){ var r=find(id); if(!r) return; ask('Move '+e(r.handle)+' to Day 1 Posting?', '<p>It starts posting on its next session. This is the move you would otherwise make in the sheet.</p>', 'Move to posting', function(){ act('move', id, null, r.handle+' → Day 1 Posting'); }); },
@@ -3047,7 +3051,7 @@ var DFD=(function(){
         /* which set of accounts is on screen — its own switch beside the title, apart from the team tabs below */
         ((hasM && mc.blaze && mc.farm)?'<div class="dfd-sw" role="group" aria-label="Account set"><i>Showing</i><button class="'+(S.meth==='blaze'?'on':'')+'" onclick="DFD.setMeth(\'blaze\')">Blaze accounts<b>'+mc.blaze+'</b></button><button class="'+(S.meth==='farm'?'on':'')+'" onclick="DFD.setMeth(\'farm\')">Phone farm (Vysor)<b>'+mc.farm+'</b></button></div>':'')+'<small title="'+e(about)+'">'+(flow?'Automatic moves on':'Automatic moves off')+' · sessions tick as the team works</small>'+
         '<input class="dfd-in" id="dfd-q" type="search" placeholder="Search username, state, name" value="'+e(S.q)+'" oninput="DFD.setQ(this.value)" style="width:200px" aria-label="Search accounts">'+
-        (admin&&H.canBulk?'<button class="dfd-b" onclick="DFD.bulk()">Paste passwords</button>':'')+(admin&&H.canFlow?(flow?'<button class="dfd-b" onclick="DFD.run()" title="Apply the automatic moves now instead of waiting for the next refresh">Run the rules now</button><button class="dfd-b on" onclick="DFD.flow(0)" title="Stop the automatic moves">Automatic moves: on</button>':'<button class="dfd-b" onclick="DFD.flow(1)" title="Nothing moves by itself until you turn this on">Automatic moves: off</button>'):'')+'</div>';
+        (admin&&H.canAlias?'<button class="dfd-b" onclick="DFD.alias()" title="The name the client sees for each person — never the real name">Screen names</button>':'')+(admin&&H.canBulk?'<button class="dfd-b" onclick="DFD.bulk()">Paste passwords</button>':'')+(admin&&H.canFlow?(flow?'<button class="dfd-b" onclick="DFD.run()" title="Apply the automatic moves now instead of waiting for the next refresh">Run the rules now</button><button class="dfd-b on" onclick="DFD.flow(0)" title="Stop the automatic moves">Automatic moves: on</button>':'<button class="dfd-b" onclick="DFD.flow(1)" title="Nothing moves by itself until you turn this on">Automatic moves: off</button>'):'')+'</div>';
       h+='<div class="dfd-chips">';
       h+='<button class="dfd-b'+(!S.tab?' on':'')+'" onclick="DFD.setTab(\'\')">All · '+all.length+'</button>'+
         T.map(function(t){ return '<button class="dfd-b'+(S.tab===t.n?' on':'')+'" onclick="DFD.setTab(\''+q(t.n)+'\')">'+e(t.n)+' · '+(tcount[t.n]||0)+'</button>'; }).join('')+
@@ -3108,7 +3112,7 @@ var DFD=(function(){
           var tk=function(n){ return p>=n?'<span class="dfd-ck'+(H.tick(r,n)?' y':'')+'" title="'+(H.tick(r,n)?'Done':'Not done yet')+'"></span>':'<span class="m">—</span>'; };
           h+='<tr><td style="border-left:5px solid '+PC[g][2]+'">'+(d.t?e(d.t):'<span class="m">—</span>')+'</td>'+
             '<td>'+(tag&&COL[tag]?'<span class="dfd-dot" style="background:'+COL[tag]+'" title="'+e(tag)+' list"></span>':'')+'<b>'+e(r.handle)+'</b>'+((g==='tb'||g==='rec')&&m.prev?' <span class="m">· was '+e(m.prev)+'</span>':'')+'</td>'+
-            '<td>'+pwCell+'</td><td>'+stCell+'</td><td>'+mdlCell+'</td>'+(names?'<td class="m">'+e(H.vaName(r))+'</td>':'')+
+            '<td>'+pwCell+'</td><td>'+stCell+'</td><td>'+mdlCell+'</td>'+(names?'<td class="m">'+e(H.vaName(r))+((H.vaAlias && H.vaAlias(r))?' <span style="opacity:.7">· '+e(H.vaAlias(r))+'</span>':'')+'</td>':'')+
             '<td>'+tk(1)+'</td><td>'+tk(2)+'</td>'+
             '<td>'+(k==null?'<span class="m">—</span>':k.toLocaleString())+(dl?'<span class="'+(dl>0?'dfd-up':'dfd-dn')+'">'+(dl>0?'+':'')+dl+'</span>':'')+'</td>'+
             '<td>'+(m.fol!=null&&m.fol!==''?Number(m.fol).toLocaleString():'<span class="m">—</span>')+'</td>'+
@@ -3150,7 +3154,7 @@ function vDashC(){
   if(!DASH.rows){ dashLoad(false); return '<div class="card empty">'+(DASH.err?(DASH.err==='UNKNOWN_ACTION'?'The dashboard is being set up — it opens by itself once the update is live.':'Could not load the dashboard — retrying.'):'<span class="cl-spin"></span> Loading the dashboard…')+'</div>'; }
   dashLoad(false);
   DFD.host={ rows:function(){ return DASH.rows; }, today:function(){ return DASH.today||today(); }, models:function(){ return DASH.models; }, groups:function(){ return DASH.groups; }, tabs:function(){ return DASH.tabs; }, queue:(DASH.queue?function(meth){ return DASH.queue.filter(function(x){ return !meth || x.mt===meth; }); }:null), method:(DASH.rows.some(function(r){ return !!r.mt; })?function(r){ return r.mt==='farm'?'farm':'blaze'; }:null), flowOn:function(){ return !!DASH.flow; }, shift:(DASH.rows.some(function(r){ return !!r.sh; })?function(r){ return r.sh==='night'?'night':'morning'; }:null),
-    admin:false, canBulk:false, canPw:true, canStart:(String(DASH.build||'')>='cl-2026-12-27c'), vaName:null, tick:function(r, n){ return !!r['t'+n]; }, has:function(id){ return !!DASH.has[id]; },
+    admin:false, canBulk:false, canPw:true, vaName:(DASH.rows.some(function(r){ return !!r.va; })?function(r){ return r.va||''; }:null), canStart:(String(DASH.build||'')>='cl-2026-12-27c'), tick:function(r, n){ return !!r['t'+n]; }, has:function(id){ return !!DASH.has[id]; },
     pw:async function(id){ try{ var d=await capi({ action:'dash_pw', t:TOKEN, ws:WS, id:id }, 30000); return (d && d.ok)?String(d.pw||''):null; }catch(e){ return null; } },
     act:dashAct, toast:toast, redraw:function(){ if(VIEW==='dash') renderView(); } };
   return DFD.render();
