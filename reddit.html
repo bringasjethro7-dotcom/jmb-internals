@@ -2064,7 +2064,22 @@ function dfGroups(){ return (Array.isArray(CFG.cf_groups) && CFG.cf_groups.lengt
    for the date was already timed out when she came back the next evening — every session she did after that read as cleared.
    A time-out clears only the sessions done BEFORE it: a session stamped after the time-out is new work and shows. */
 function stampKey(v){ var m=String(v||'').match(/(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})/); return m?(m[1]+' '+(m[2].length<2?'0':'')+m[2]+':'+m[3]):''; }
+/* Dec 29 (Jeth: "they are done earlier today, but it shows nothing … every refresh shows a different bar"): a finished shift
+   keeps its ticks. Ending the day used to clear them, so a VA who had done everything read 0 the moment they timed out, and
+   the bar jumped whenever the attendance reading changed. Now the ticks of the shift stay until that VA's NEXT shift starts.
+   One exception stays: someone who timed out and then came back on the same attendance day (a past-midnight time-in) has
+   started a new shift — for them only the sessions done after the time-out count. */
+var _dfRes={ k:'', m:{} };
+function dfResumed(w){
+  var a=ATT[w]; if(!a || a.open!==false || !a.out) return false;
+  var k=ALL_AT+'|'+ATT_AT+'|'+Math.floor(Date.now()/30000); if(_dfRes.k!==k) _dfRes={ k:k, m:{} };
+  if(_dfRes.m[w]!==undefined) return _dfRes.m[w];
+  var r=(ALL[DF_BASE]||[]).some(function(x){ if(!x || worksFor(x)!==w) return false; var m=M(x);
+    for(var n=1;n<=2;n++){ if(markOkAny(m['s'+n], w, owner(x)) && stampKey(m['s'+n+'t'])>a.out) return true; } return false; });
+  _dfRes.m[w]=r; return r;
+}
 function dfTick(r, n){ var w=worksFor(r); if(!markOkAny(M(r)['s'+n], w, owner(r))) return false; var a=ATT[w]; if(!(a && a.open===false)) return true;
+  if(!dfResumed(w)) return true;
   var t=stampKey(M(r)['s'+n+'t']); return !!(t && a.out && t>a.out); }
 async function dfHasLoad(force){
   if(DF_HAS_BUSY || (!force && DF_HAS_AT && Date.now()-DF_HAS_AT<60000)) return; DF_HAS_BUSY=true;
