@@ -1606,7 +1606,7 @@ async function setPhone(ph, st, askWhy, reason){
      posted (box pressed) · not posted yet, content ready · no content ready (sourcing) · phone disconnected · phone on hold.
    Accounts that are not active (logged out, suspended…) and parked ones are listed but are outside the posting job.
    Posts = Post 1–4 slots filled today (n/a counts), the same rule as the client report. Each account is counted once. */
-var FO={ f:'all', open:{} };
+var FO={ f:'use', open:{} };   /* opens on the phones in use; All phones is one tap away */
 var FO_WHY={ done:['Posted','var(--ok)','posted'], left:['Not posted yet · content ready','var(--cy)','not posted yet'], dry:['No content ready','var(--amb)','no content'],
   disc:['Phone disconnected','var(--red)','phone off'], hold:['Phone on hold','#9b96c4','on hold'], acct:['Account not active','#c084fc','account not active'], parked:['Parked · not running','var(--ink4)','parked'] };
 function foData(){
@@ -1656,9 +1656,12 @@ function foView(posterBy){
   h+='<div class="fo-note">'+(miss?'<b>'+N(miss)+'</b> active account'+(miss===1?'':'s')+' not posted · ':'')+'Outside the posting job: <b>'+N(T.inact)+'</b> not active'+(ib?' ('+esc(ib)+')':'')+' · <b>'+N(T.parked)+'</b> parked'+
      (T.issue?' · '+N(T.issue)+' account'+(T.issue===1?' is':'s are')+' on phones marked "has an issue" (still in the target)':'')+(live?'':' · <b>Phone status is as it is now</b>, not as it was on '+esc(DATE))+'</div></div>';
   var isOff=function(o){ return o.st==='disconnected'||o.st==='hold'; };
-  var cnt={ all:D.phones.length, short:D.phones.filter(function(o){ return o.active>o.done; }).length, off:D.phones.filter(isOff).length, issue:D.phones.filter(function(o){ return o.st==='issue'; }).length };
-  h+='<div class="tbar" style="margin-top:12px"><div class="chips">'+[['all','All phones'],['short','Not fully posted'],['off','Disconnected / on hold'],['issue','Has an issue']].map(function(x){ return '<button class="chip'+(FO.f===x[0]?' sel':'')+'" onclick="FO.f=\''+x[0]+'\';renderView()">'+x[1]+' · '+cnt[x[0]]+'</button>'; }).join('')+'</div><span class="muted" style="font-size:11.5px;font-weight:700">tap a phone to see its accounts · tap the status to change it</span></div>';
-  var rows=D.phones.filter(function(o){ if(FO.f==='short') return o.active>o.done; if(FO.f==='off') return isOff(o); if(FO.f==='issue') return o.st==='issue'; return true; });
+  /* in use = connected (or has an issue), or it holds clone accounts — the old phones that are off and hold no clone are out of the way */
+  var _clPh={}; (STATE.accounts||[]).forEach(function(a){ if(isClone(a)) _clPh[String(a.phone)]=1; });
+  var inUse=function(o){ return o.st==='connected' || o.st==='issue' || !!_clPh[String(o.ph)]; };
+  var cnt={ use:D.phones.filter(inUse).length, all:D.phones.length, short:D.phones.filter(function(o){ return o.active>o.done; }).length, off:D.phones.filter(isOff).length, issue:D.phones.filter(function(o){ return o.st==='issue'; }).length };
+  h+='<div class="tbar" style="margin-top:12px"><div class="chips">'+[['use','In use'],['all','All phones'],['short','Not fully posted'],['off','Disconnected / on hold'],['issue','Has an issue']].map(function(x){ return '<button class="chip'+(FO.f===x[0]?' sel':'')+'" onclick="FO.f=\''+x[0]+'\';renderView()">'+x[1]+' · '+cnt[x[0]]+'</button>'; }).join('')+'</div><span class="muted" style="font-size:11.5px;font-weight:700">tap a phone to see its accounts · tap the status to change it</span></div>';
+  var rows=D.phones.filter(function(o){ if(FO.f==='use') return inUse(o); if(FO.f==='short') return o.active>o.done; if(FO.f==='off') return isOff(o); if(FO.f==='issue') return o.st==='issue'; return true; });
   h+='<div class="card fo-t"><div class="fo-r fo-hd"><span>Phone</span><span>Status</span><span>Poster</span><span class="num">Accounts</span><span>Posted today</span><span class="num">Posts</span><span>Not posted · why</span><span></span></div>';
   if(!rows.length) h+='<div class="fo-empty">No phones in this view.</div>';
   rows.forEach(function(o){
