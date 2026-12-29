@@ -2657,14 +2657,14 @@ function wtLastWork(w){ return Math.max(ACT.work||0, (w&&w.last)||0, (w&&w.t)||0
    The Studio timer counts only up to what was earned today plus a 10-minute head start (EARN_FLOAT) — time to open the
    phone and do the first piece. Past that it stops counting until more work is marked, and the portal (which may not run
    more than 30 minutes ahead of the Studio) stops with it. No sourcing target → no red boxes → nothing to earn.
-   Undoing a box or clearing a post takes its time back. "N/A" in a post slot earns nothing. Leads and the owner are
-   exempt, as they are from the portal gate. What was already counted today when this went live is kept. */
+   Undoing a box or clearing a post takes its time back. "N/A" in a post slot earns nothing. Leads are under it too (Jeth, Dec 29);
+   only the owner is exempt. What was already counted today when this went live is kept. */
 var EARN_SRC=90, EARN_POST=135, EARN_FLOAT=10*60;
 function earnKey(){ return 'altr_earn_'+String(USER&&USER.id||'x').toUpperCase()+'_'+phtToday(); }
 function earnGet(){ var e=null; try{ e=JSON.parse(localStorage.getItem(earnKey())||'null'); }catch(_e){} if(!e || typeof e!=='object' || !e.u){ var base=0; try{ base=toolToday(); }catch(_b){} e={ base:base, u:{} }; try{ localStorage.setItem(earnKey(), JSON.stringify(e)); }catch(_s){} } return e; }
-function earnSet(unit, secs){ try{ if(!USER || isLead()) return; var e=earnGet(); if(secs>0) e.u[unit]=secs; else delete e.u[unit]; localStorage.setItem(earnKey(), JSON.stringify(e)); }catch(_e){} }
+function earnSet(unit, secs){ try{ if(!USER || isOwner()) return; var e=earnGet(); if(secs>0) e.u[unit]=secs; else delete e.u[unit]; localStorage.setItem(earnKey(), JSON.stringify(e)); }catch(_e){} }
 function earnedToday(){ var e=earnGet(), s=+e.base||0; for(var k in e.u) s+=(+e.u[k]||0); return s; }
-function earnCapped(){ try{ if(!USER || isLead()) return false; return toolToday() >= earnedToday()+EARN_FLOAT; }catch(e){ return false; } }
+function earnCapped(){ try{ if(!USER || isOwner()) return false; return toolToday() >= earnedToday()+EARN_FLOAT; }catch(e){ return false; } }
 function earnUnits(){ var e=earnGet(), o={ s:0, p:0 }; for(var k in e.u){ if(k.charAt(0)==='S') o.s++; else o.p++; } return o; }
 function wtLive(){ var w=wtGet(); return !!(w && (Date.now()-wtLastWork(w))<WT_IDLE && !earnCapped()); }
 function wtDay(t){ return new Date((t||Date.now())+8*3600*1000).toISOString().slice(0,10); }
@@ -2741,6 +2741,7 @@ setInterval(function(){
   try{
     if(!USER) return;
     var attended=!document.hidden && (Date.now()-ACT.last)<=90000, live=wtLive();
+    if(earnCapped()) return;   // Dec 29: nobody counts past the time their marked work earned (leads included)
     if(!live && !(isLead() && attended)) return;   // Oct 13 (Jeth): VAs — only the work timer counts (a box/tick/note in the last 15 min); leads also count attended time
     var at=parseInt(localStorage.getItem('altr_tl_at')||'0',10)||0; if(Date.now()-at<14000) return; localStorage.setItem('altr_tl_at', String(Date.now()));   // two Studio tabs never count twice
     var k=actKey(), v=(parseInt(localStorage.getItem(k)||'0',10)||0)+15; localStorage.setItem(k, String(v));
@@ -2829,7 +2830,7 @@ function linkBanner(){
    tab — the work often happens on the phone screen, not in this tab). Missing table → it goes quiet and retries later. */
 var TB={ act:Date.now(), sent:0, off:0, ext:true, openSent:0 };
 Object.defineProperty(TB, 'act', { get:function(){ return (typeof ACT!=='undefined' && ACT.last) || 0; }, set:function(v){ try{ ACT.last=v; }catch(e){} } });
-function tbActive(){ try{ if(wtLive()) return true; }catch(e){} try{ if(!isLead()) return false; }catch(e){} return !document.hidden && (Date.now()-TB.act)<90000; }   // Oct 13: a VA's page open without the timer is not work
+function tbActive(){ try{ if(earnCapped()) return false; }catch(e){} try{ if(wtLive()) return true; }catch(e){} try{ if(!isLead()) return false; }catch(e){} return !document.hidden && (Date.now()-TB.act)<90000; }   // Oct 13: a VA's page open without the timer is not work
 function tbInfo(){ var td=0; try{ td=toolToday(); }catch(e){}
   var w=null; try{ w=wtGet(); }catch(e){}
   if(w) return { run_since:new Date(w.t).toISOString(), run_label:w.lane+(wtLive()?'':(earnCapped()?' — not counting (time is ahead of the work marked)':' — not counting (nothing ticked for 15 min)')), today_secs:td };
