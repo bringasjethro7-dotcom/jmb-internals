@@ -1065,6 +1065,7 @@ function vGuide(){
   var h=topBar('How it <em>works</em>', 'a plain guide to the Studio — read it once, come back whenever you are not sure');
   h+='<div class="gd">';
   h+='<div class="card"><h4>Clones</h4><p>The Studio follows the client\'s checklist: the same 10 phones with the client\'s phone numbers, and one account per <b>clone</b> (IG-0001, IG-0002 …), in the same order as the sheet.</p><p style="margin-top:8px">Each account shows its clone number. Open that clone on the phone to work the account.</p></div>';
+  h+='<div class="card"><h4>Your time follows your work</h4><p>The Studio timer only counts time you have <b>earned</b> by marking work:</p><table><tr><td>A sourced content (red → orange)</td><td>1½ minutes</td></tr><tr><td>A post logged on an account (Post 1–4)</td><td>2¼ minutes — 9 minutes for the 4 posts</td></tr><tr><td>A daily-reel repost tick</td><td>2¼ minutes</td></tr></table><p style="margin-top:8px">You get a 10-minute head start. After that, if your counted time passes what you earned, the timer shows <b>Not counting</b> until you mark more work — and your portal timer cannot run more than 30 minutes ahead of it. No sourcing target means nothing to earn, so ask your lead for today\'s targets first. Typing N/A in a post slot earns nothing.</p></div>';
   h+='<div class="card"><h4>The idea in one minute</h4><p>Every account in play posts <b>4 times a day</b>. Sourcers get the content ready, posters publish it. The Studio is where you mark what is done, so the dashboard and the client report are right.</p><p><b>If it is not marked here, it does not count</b> — even if the post is out on the phone.</p><p>Everyone can work on every phone. The name beside a green box shows who did that account, so two people do not do the same one.</p></div>';
   h+='<div class="card"><h4>The boxes</h4><table><tr><td>'+sw('rgba(255,77,109,.2)','rgba(255,77,109,.55)')+'Red</td><td>Content to source today. This is the sourcer\'s target.</td></tr><tr><td>'+sw('rgba(255,159,28,.2)','rgba(255,159,28,.6)')+'Orange</td><td>Sourced and ready. The posters use these, lowest number first.</td></tr><tr><td>'+sw('rgba(22,163,74,.16)','rgba(22,163,74,.5)')+'Green</td><td>Posted. Nothing more to do.</td></tr><tr><td>The number in a box</td><td>The content number for that account.</td></tr><tr><td>“6 ready · #284–289”</td><td>Older orange boxes, folded so the red ones are easy to see. Click it to open them.</td></tr></table></div>';
   h+='<div class="card"><h4>If you are posting — Delivery</h4><ol><li><b>Check your phones first.</b> Tap a phone and set its real status. A disconnected phone leaves today\'s target by itself.</li><li>Open the account on the phone and <b>post its 4 posts</b>.</li><li>On that account\'s row, <b>type Post 1, Post 2, Post 3 and Post 4</b> as you post (the team logs the IP of each post). Nothing to log for one of them? Type <b>N/A</b>. A blank slot is not counted as a post.</li><li><b>Press the box at the end of the row.</b> It turns green and shows the content number it used. That account is done for today.</li><li>Follow <b>Next up</b> at the top — it always points at the next account that is not done.</li><li>Pressed a box by mistake? Press it again to undo.</li><li><b>Open IG</b> on a row (or the @name itself) opens that account on Instagram in a new tab, to check the post, the audio and how many went out today.</li></ol></div>';
@@ -1801,20 +1802,20 @@ function setAudio(k,v){ var a=acctByKey(k); if(!a) return; a.audio=v; apiPost({ 
 function setNote(k,slot,v){
   var a=acctByKey(k); if(!a) return;
   var r=(STATE.acctnotes||[]).filter(function(x){ return keyOf(x)===k; })[0]; if(!r){ r={ phone:a.phone,user:a.user,acct:a.acct,handle:a.handle }; STATE.acctnotes.push(r); }
-  r[slot===1?'note':('note'+slot)]=v; if(String(v||'').trim()) wtTick('Posting', k);
+  r[slot===1?'note':('note'+slot)]=v; try{ var _nv=String(v||'').trim(); earnSet('P|'+k+'|'+slot, (_nv && !/^n\/?a\.?$/i.test(_nv))?EARN_POST:0); }catch(_en){} if(String(v||'').trim()) wtTick('Posting', k);
   apiPost({ action:'account_note', date:DATE, slot:slot, phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, note:v }).then(function(){ toast('Note saved'); renderView(); }).catch(function(){ toast('Save failed'); });
 }
 function setAudio(k,v){ var a=acctByKey(k); if(!a) return; a.audio=v; apiPost({ action:'account_audio', phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, audio:v }).then(function(){ toast(v?'Audio assigned':'Audio cleared'); }).catch(function(){ toast('Save failed'); }); }
 function setNote(k,slot,v){
   var a=acctByKey(k); if(!a) return;
   var r=(STATE.acctnotes||[]).filter(function(x){ return keyOf(x)===k; })[0]; if(!r){ r={ phone:a.phone,user:a.user,acct:a.acct,handle:a.handle }; STATE.acctnotes.push(r); }
-  r[slot===1?'note':('note'+slot)]=v; if(String(v||'').trim()) wtTick('Posting', k);
+  r[slot===1?'note':('note'+slot)]=v; try{ var _nv=String(v||'').trim(); earnSet('P|'+k+'|'+slot, (_nv && !/^n\/?a\.?$/i.test(_nv))?EARN_POST:0); }catch(_en){} if(String(v||'').trim()) wtTick('Posting', k);
   apiPost({ action:'account_note', date:DATE, slot:slot, phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, note:v }).then(function(){ toast('Note saved'); renderView(); }).catch(function(){ toast('Save failed'); });
 }
 function setNote(k,slot,v){
   var a=acctByKey(k); if(!a) return;
   var r=(STATE.acctnotes||[]).filter(function(x){ return keyOf(x)===k; })[0]; if(!r){ r={ phone:a.phone,user:a.user,acct:a.acct,handle:a.handle }; STATE.acctnotes.push(r); }
-  r[slot===1?'note':('note'+slot)]=v; if(String(v||'').trim()) wtTick('Posting', k);
+  r[slot===1?'note':('note'+slot)]=v; try{ var _nv=String(v||'').trim(); earnSet('P|'+k+'|'+slot, (_nv && !/^n\/?a\.?$/i.test(_nv))?EARN_POST:0); }catch(_en){} if(String(v||'').trim()) wtTick('Posting', k);
   apiPost({ action:'account_note', date:DATE, slot:slot, phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, note:v }).then(function(){ toast('Note saved'); renderView(); }).catch(function(){ toast('Save failed'); });
 }
 async function clearTag(k){ var a=acctByKey(k); if(!a) return; if(!(await confirmBox('Clear the flag on @'+a.handle+'?', 'Only clear it once "'+esc(a.tag)+'" is fixed on the account.', 'Clear flag'))) return; a.tag=''; renderView(); apiPost({ action:'account_tag', phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, tag:'' }).catch(function(){ toast('Save failed'); }); }
@@ -1993,6 +1994,7 @@ async function cycleSrc(k, idx, el){
   var stamp=(isLead()?'#':'')+srcToday();
   r.cells=setCellAt(r.cells,idx,next); r.va_code=myName();
   if(next==='2' && cur!=='2') r.gdates=gdSet(r.gdates,idx,stamp); else if(next!=='2') r.gdates=gdSet(r.gdates,idx,'');
+  try{ earnSet('S|'+k+'|'+idx, (next==='2' && cur==='1')?EARN_SRC:(next==='2'?-1:0)); }catch(_en){}   // a sourced content earns its time; undoing it takes the time back
   markDirty(k);
   if(el){ el.className='cell s'+next; var row=el.closest('.ar'), n=srcLen(r); if(row){ var c=row.querySelector('.cnt'); if(c) c.innerHTML='<b>'+countAt(r.cells,n,2)+'</b> ready · <b>'+countAt(r.cells,n,1)+'</b> to source'; } }
   wtTick('Sourcing', k);   // Oct 13: every box click is timed work — starts the Sourcing timer if it isn't running
@@ -2645,7 +2647,26 @@ function wtKey(){ return 'altr_wt_'+String(USER&&USER.id||'x').toUpperCase(); }
 function wtGet(){ try{ var v=JSON.parse(localStorage.getItem(wtKey())||'null'); if(v && v.t && (Date.now()-v.t)<14*3600*1000) return v; }catch(e){} return null; }
 function wtPut(w){ try{ localStorage.setItem(wtKey(), JSON.stringify(w)); }catch(e){} }
 function wtLastWork(w){ return Math.max(ACT.work||0, (w&&w.last)||0, (w&&w.t)||0); }
-function wtLive(){ var w=wtGet(); return !!(w && (Date.now()-wtLastWork(w))<WT_IDLE); }
+/* ═══ EARNED TIME (Dec 29 2026) ═══
+   Jeth: "they are just running their time even though there's no running in the tool … it might overcharge the clients …
+   put some limitations for each account or for each volume of a task." His minimums: 40 contents sourced in an hour, and
+   60 accounts posted in 9 hours.
+   So work EARNS the time that may count:   a sourced content (red → orange) ......... 90 s   (40 an hour)
+                                            a post logged on an account (Post 1–4) ... 135 s  (4 posts = 9 min an account)
+                                            a daily-reel repost tick ................. 135 s
+   The Studio timer counts only up to what was earned today plus a 10-minute head start (EARN_FLOAT) — time to open the
+   phone and do the first piece. Past that it stops counting until more work is marked, and the portal (which may not run
+   more than 30 minutes ahead of the Studio) stops with it. No sourcing target → no red boxes → nothing to earn.
+   Undoing a box or clearing a post takes its time back. "N/A" in a post slot earns nothing. Leads and the owner are
+   exempt, as they are from the portal gate. What was already counted today when this went live is kept. */
+var EARN_SRC=90, EARN_POST=135, EARN_FLOAT=10*60;
+function earnKey(){ return 'altr_earn_'+String(USER&&USER.id||'x').toUpperCase()+'_'+phtToday(); }
+function earnGet(){ var e=null; try{ e=JSON.parse(localStorage.getItem(earnKey())||'null'); }catch(_e){} if(!e || typeof e!=='object' || !e.u){ var base=0; try{ base=toolToday(); }catch(_b){} e={ base:base, u:{} }; try{ localStorage.setItem(earnKey(), JSON.stringify(e)); }catch(_s){} } return e; }
+function earnSet(unit, secs){ try{ if(!USER || isLead()) return; var e=earnGet(); if(secs>0) e.u[unit]=secs; else delete e.u[unit]; localStorage.setItem(earnKey(), JSON.stringify(e)); }catch(_e){} }
+function earnedToday(){ var e=earnGet(), s=+e.base||0; for(var k in e.u) s+=(+e.u[k]||0); return s; }
+function earnCapped(){ try{ if(!USER || isLead()) return false; return toolToday() >= earnedToday()+EARN_FLOAT; }catch(e){ return false; } }
+function earnUnits(){ var e=earnGet(), o={ s:0, p:0 }; for(var k in e.u){ if(k.charAt(0)==='S') o.s++; else o.p++; } return o; }
+function wtLive(){ var w=wtGet(); return !!(w && (Date.now()-wtLastWork(w))<WT_IDLE && !earnCapped()); }
 function wtDay(t){ return new Date((t||Date.now())+8*3600*1000).toISOString().slice(0,10); }
 function wtLog(w, final){
   try{ if(!w || !USER || isOwner()) return;
@@ -2708,7 +2729,7 @@ function wtBar(lane){
   var idle=Date.now()-wtLastWork(w), warn=idle>10*60*1000;
   return '<div class="banner" id="wt-bar" style="align-items:center;background:'+(warn?'rgba(245,158,11,.14)':'rgba(124,58,237,.14)')+';border-color:'+(warn?'rgba(245,158,11,.5)':'rgba(124,58,237,.5)')+'"><span style="font-size:18px">⏱</span>'+
     '<div style="flex:1"><b id="wt-clock" style="font-variant-numeric:tabular-nums">'+wtClock(Date.now()-w.t)+'</b> · '+esc(w.lane)+' · counted <b>'+hm(w.secs||0)+'</b> · '+(w.ticks||0)+' '+(w.lane==='Sourcing'?'box':'tick')+((w.ticks||0)===1?'':(w.lane==='Sourcing'?'es':'s'))+
-    '<div class="muted" id="wt-hint" style="font-size:12px;margin-top:2px">'+(idle>=WT_IDLE?'<b style="color:#ef4444">Not counting — nothing ticked for 15 minutes.</b> Tick a box or an account to continue.':(warn?'Last tick '+Math.floor(idle/60000)+' min ago — tick something soon (the timer stops counting after 15 min without a tick).':'Last tick '+Math.floor(idle/60000)+' min ago'))+'</div></div>'+
+    '<div class="muted" id="wt-hint" style="font-size:12px;margin-top:2px">'+(earnCapped()?'<b style="color:#ef4444">Not counting — your time is ahead of your work.</b> Counted '+hm(toolToday())+' · earned '+hm(earnedToday())+'. Each sourced content adds 1½ min, each post logged adds 2¼ min.':idle>=WT_IDLE?'<b style="color:#ef4444">Not counting — nothing ticked for 15 minutes.</b> Tick a box or an account to continue.':(warn?'Last tick '+Math.floor(idle/60000)+' min ago — tick something soon (the timer stops counting after 15 min without a tick).':'Last tick '+Math.floor(idle/60000)+' min ago'))+'</div></div>'+
     '<button class="btn sm sec" onclick="wtStop(\'Work timer stopped\')">■ Stop</button></div>'+wtGapNote();
 }
 setInterval(function(){ try{ var w=wtGet(), c=document.getElementById('wt-clock'); if(w && c) c.textContent=wtClock(Date.now()-w.t); }catch(e){} }, 1000);
@@ -2811,7 +2832,7 @@ Object.defineProperty(TB, 'act', { get:function(){ return (typeof ACT!=='undefin
 function tbActive(){ try{ if(wtLive()) return true; }catch(e){} try{ if(!isLead()) return false; }catch(e){} return !document.hidden && (Date.now()-TB.act)<90000; }   // Oct 13: a VA's page open without the timer is not work
 function tbInfo(){ var td=0; try{ td=toolToday(); }catch(e){}
   var w=null; try{ w=wtGet(); }catch(e){}
-  if(w) return { run_since:new Date(w.t).toISOString(), run_label:w.lane+(wtLive()?'':' — not counting (nothing ticked for 15 min)'), today_secs:td };
+  if(w) return { run_since:new Date(w.t).toISOString(), run_label:w.lane+(wtLive()?'':(earnCapped()?' — not counting (time is ahead of the work marked)':' — not counting (nothing ticked for 15 min)')), today_secs:td };
   var on=isLead() && !document.hidden && (Date.now()-((typeof ACT!=='undefined'&&ACT.last)||0))<90000;
   return { run_since:null, run_label: on ? 'Working in the Studio' : null, today_secs: td }; }
 /* ═══ THE STUDIO DECIDES THE PORTAL TASK (Jeth, Oct 20) ═══
@@ -3250,6 +3271,7 @@ function reelCard(it, all, mine, isToday){
 async function reelTick(id, key, on){
   var it=(STATE.repost_schedule||[]).filter(function(x){ return String(x.id)===String(id); })[0]; if(!it) return;
   if(on && !(await linkGate('A reel tick'))) return;   // portal timer must be running on ALTR (Oct 7)
+  try{ earnSet('R|'+id+'|'+key, on?EARN_POST:0); }catch(_en){}
   if(on) wtTick('Daily reel', key);
   var d=doneList(it); if(on&&d.indexOf(key)<0) d.push(key); if(!on) d=d.filter(function(k){ return k!==key; }); it.done_accts=d.join('|||'); renderView();
   try{ var r=await apiPost({ action:'repost_sched_tick', id:id, key:key, on:on }); if(r&&r.error) toast(r.error); else { if(r.repost_id) it.repost_id=r.repost_id; it.status=r.status; toast(on?'Reposted on '+acctLbl(key):'Un-ticked'); loadState(true); } }catch(e){ toast('Save failed'); }
