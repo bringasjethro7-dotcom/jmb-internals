@@ -1835,8 +1835,9 @@ async function togglePost(k){
     if(!pr){ pr={ date:DATE, phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, cells:'', num:'' }; STATE.posting.push(pr); }
     pr.cells=setCellAt(pr.cells,0,'2'); pr.num=num; pr.updated_by=myName(); pr.va_code=myName(); pr.updated_at=new Date().toISOString();
     sr.cells=setCellAt(sr.cells,idx,'3');
-    rememberDone(k);
+    rememberDone(k); try{ earnSet('T|'+k, EARN_ACCT); }catch(_et){}
   } else {
+    try{ earnSet('T|'+k, 0); }catch(_et){}
     var pnum=String(pr.num||''); pr.cells=setCellAt(pr.cells,0,'0'); pr.num='';
     if(sr){ var n2=srcLen(sr), ri=-1; if(pnum){ for(var j=0;j<n2;j++){ if(cellAt(sr.cells,j)==='3'&&String(gdGet(sr.nums,j))===pnum){ ri=j; break; } } } if(ri<0){ for(var q=n2-1;q>=0;q--){ if(cellAt(sr.cells,q)==='3'){ ri=q; break; } } } if(ri>=0) sr.cells=setCellAt(sr.cells,ri,'2'); }
   }
@@ -1864,8 +1865,9 @@ async function togglePost(k){
     if(!pr){ pr={ date:DATE, phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, cells:'', num:'' }; STATE.posting.push(pr); }
     pr.cells=setCellAt(pr.cells,0,'2'); pr.num=num; pr.updated_by=myName(); pr.va_code=myName(); pr.updated_at=new Date().toISOString();
     sr.cells=setCellAt(sr.cells,idx,'3');
-    rememberDone(k);
+    rememberDone(k); try{ earnSet('T|'+k, EARN_ACCT); }catch(_et){}
   } else {
+    try{ earnSet('T|'+k, 0); }catch(_et){}
     var pnum=String(pr.num||''); pr.cells=setCellAt(pr.cells,0,'0'); pr.num='';
     if(sr){ var n2=srcLen(sr), ri=-1; if(pnum){ for(var j=0;j<n2;j++){ if(cellAt(sr.cells,j)==='3'&&String(gdGet(sr.nums,j))===pnum){ ri=j; break; } } } if(ri<0){ for(var q=n2-1;q>=0;q--){ if(cellAt(sr.cells,q)==='3'){ ri=q; break; } } } if(ri>=0) sr.cells=setCellAt(sr.cells,ri,'2'); }
   }
@@ -2670,12 +2672,17 @@ function wtLastWork(w){ return Math.max(ACT.work||0, (w&&w.last)||0, (w&&w.t)||0
    A box marked Sourced earns once and a VA cannot turn it back to red (Jeth: "they are able to charge time again"); a lead
    can correct one, and marking it again adds nothing. Clearing a post takes its time back. "N/A" in a post slot earns nothing. Leads are under it too (Jeth, Dec 29);
    only the owner is exempt. What was already counted today when this went live is kept. */
-var EARN_SRC=360, EARN_POST=135, EARN_FLOAT=10*60;   /* a sourcing box is one day's set for an account = 4 contents = 6 minutes */
+var EARN_SRC=360, EARN_POST=135, EARN_ACCT=540, EARN_FLOAT=10*60;   /* Dec 30: an account ticked Posted = 9 minutes (60 accounts in 9 hours), whatever the notes earned */   /* a sourcing box is one day's set for an account = 4 contents = 6 minutes */
 function earnKey(){ return 'altr_earn_'+String(USER&&USER.id||'x').toUpperCase()+'_'+phtToday(); }
 function earnGet(){ var e=null; try{ e=JSON.parse(localStorage.getItem(earnKey())||'null'); }catch(_e){} if(!e || typeof e!=='object' || !e.u){ var base=0; try{ base=toolToday(); }catch(_b){} e={ base:base, u:{} }; try{ localStorage.setItem(earnKey(), JSON.stringify(e)); }catch(_s){} } return e; }
 function earnSet(unit, secs){ try{ if(!USER || isOwner()) return; var e=earnGet(); if(secs>0) e.u[unit]=secs; else delete e.u[unit]; localStorage.setItem(earnKey(), JSON.stringify(e)); }catch(_e){} }
 function earnOnce(unit, secs){ try{ if(!USER || isOwner()) return; var e=earnGet(); if(e.u[unit]) return; e.u[unit]=secs; localStorage.setItem(earnKey(), JSON.stringify(e)); }catch(_e){} }
-function earnedToday(){ var e=earnGet(), s=+e.base||0; for(var k in e.u) s+=(+e.u[k]||0); return s; }
+function earnedToday(){ var e=earnGet(), s=+e.base||0, acc={};
+  for(var k in e.u){ var v=+e.u[k]||0, c=k.charAt(0); if(c==='P'||c==='T'){ var id=(c==='P')?k.slice(2,k.lastIndexOf('|')):k.slice(2); acc[id]=(acc[id]||0)+v; } else s+=v; }
+  /* Dec 30: ticks saved on the server under this person's name count too, so a refresh or another laptop loses nothing */
+  try{ if(STATE && DATE===phtToday()){ var me=String(myName()||'').toLowerCase(); (STATE.posting||[]).forEach(function(r){ if(cellAt(r.cells,0)==='2' && me && String(r.va_code||r.updated_by||'').toLowerCase()===me) acc[keyOf(r)]=EARN_ACCT; }); } }catch(_p){}
+  for(var a in acc) s+=Math.min(EARN_ACCT, acc[a]);
+  return s; }
 function earnCapped(){ try{ if(!USER || isOwner()) return false; return toolToday() >= earnedToday()+EARN_FLOAT; }catch(e){ return false; } }
 function earnUnits(){ var e=earnGet(), o={ s:0, p:0 }; for(var k in e.u){ if(k.charAt(0)==='S') o.s++; else o.p++; } return o; }
 function wtLive(){ var w=wtGet(); return !!(w && (Date.now()-wtLastWork(w))<WT_IDLE && !earnCapped()); }
@@ -2844,6 +2851,7 @@ function linkShort(st){ var w=String(st&&st.why||''); return st&&st.k==='other'?
 function linkMarkSeen(st){ try{ localStorage.setItem('pfx_cel_altr_'+String(USER&&USER.id||'').toUpperCase(), String(st&&st.since||'')); }catch(e){} }
 async function linkGate(what){
   if(isLead()) return true;
+  try{ if(earnCapped()) return true; }catch(_c){}   /* Dec 30: time ahead of the work stops the portal; marking the work must still be possible or nobody can catch up */
   await linkLoad(true);
   var st=linkState(LINK.me);
   if(st.k==='ok' || st.k==='unknown') return true;
