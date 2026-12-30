@@ -1712,7 +1712,7 @@ function vDelivery(){
   var mine=all?phones:phones.filter(function(p){ return set[String(p.phone)]; });
   var prog=postProgress(set), nu=nextUp(prog), nk=nu?keyOf(nu.a):'';
   var h=topBar('Delivery', all?'the whole fleet — phones, posting, who is where':'your phones and your accounts', (lead?scopeSeg(PF)+'<button class="btn sm pri" onclick="hoOpen()" title="See what is still to post right now and hand those phones to backup posters">What is left · hand over</button><button class="btn sm sec" onclick="autoAssignPosting()">Auto-assign phones</button>':''));
-  h+=linkBanner()+wtBar('Posting');
+  h+=linkBanner()+wtBar('Posting')+pqBar();
   if(!all && !mine.length) h+='<div class="banner warn">'+IC.phone+'<div><b>No phones assigned to you'+(lead?' on the posting roster':' yet')+'.</b> '+(lead?'Pick a person and phones in Settings → Team.':'Ask your lead to put you on the posting roster (Settings → Team).')+'</div></div>';
   try{ var rk='altr2_phchk_'+myId()+'_'+phtToday(); if(mine.length && !sessionStorage.getItem(rk)){ h+='<div class="banner info">'+IC.phone+'<div style="flex:1"><b>Check your phones first.</b> Tap each phone to set its real status — a disconnected or on-hold phone drops out of today\'s targets by itself.</div><button class="btn sm pri" onclick="sessionStorage.setItem(\''+rk+'\',1);this.closest(\'.banner\').remove()">Done</button></div>'; } }catch(e){}
   var down=mine.filter(function(p){ return isDown(p.phone); }), iss=mine.filter(function(p){ return phoneStatus(p.phone)==='issue'; }), disc=mine.filter(function(p){ return phoneStatus(p.phone)==='disconnected'; }), hold=mine.filter(function(p){ return phoneStatus(p.phone)==='hold'; });
@@ -2681,11 +2681,99 @@ function earnedToday(){ var e=earnGet(), s=+e.base||0, acc={};
   for(var k in e.u){ var v=+e.u[k]||0, c=k.charAt(0); if(c==='P'||c==='T'){ var id=(c==='P')?k.slice(2,k.lastIndexOf('|')):k.slice(2); acc[id]=(acc[id]||0)+v; } else s+=v; }
   /* Dec 30: ticks saved on the server under this person's name count too, so a refresh or another laptop loses nothing */
   try{ if(STATE && DATE===phtToday()){ var me=String(myName()||'').toLowerCase(); (STATE.posting||[]).forEach(function(r){ if(cellAt(r.cells,0)==='2' && me && String(r.va_code||r.updated_by||'').toLowerCase()===me) acc[keyOf(r)]=EARN_ACCT; }); } }catch(_p){}
+  try{ if(DATE===phtToday()){ var pq=pqGet(), nowq=Date.now(); for(var qk in pq.q){ if(nowq-(+pq.q[qk]||0) < PQ_HOLD) acc[qk]=EARN_ACCT; } } }catch(_q){}   /* queued accounts count for 4 hours, until they are confirmed */
   for(var a in acc) s+=Math.min(EARN_ACCT, acc[a]);
   return s; }
 function earnCapped(){ try{ if(!USER || isOwner()) return false; return toolToday() >= earnedToday()+EARN_FLOAT; }catch(e){ return false; } }
 function earnUnits(){ var e=earnGet(), o={ s:0, p:0 }; for(var k in e.u){ if(k.charAt(0)==='S') o.s++; else o.p++; } return o; }
 function wtLive(){ var w=wtGet(); return !!(w && (Date.now()-wtLastWork(w))<WT_IDLE && !earnCapped()); }
+/* ═══ POSTING QUEUE (Dec 30 2026) ═══
+   Jeth: "they are working with phone one … whenever 10 minutes lapse and the VA is not able to pick the next account, you
+   should automatically queue all the accounts in order, since they will work in order on what is listed on our tool … they
+   can see these accounts are queued already and we don't need to tick it at all … focus on posting on the client's own tool."
+   Delivery now has a "Posting queue" strip: the VA picks the phone, the tool shows the account in turn with a 9-minute clock
+   (60 accounts in 9 hours). When the clock ends the account is QUEUED by itself and the next one starts — no tick, no notes.
+   A queued account keeps the timer going like a tick does, but it is NOT yet "posted": nothing reaches the posting sheet or
+   the client report until the VA presses "Confirm N as posted" (one click for the whole phone). A queued account that is not
+   confirmed within 4 hours stops counting, so the timer stops until the queue is confirmed. Accounts with no sourced
+   (orange) content are left out — they cannot be posted. If the laptop sleeps, the clock restarts instead of catching up. */
+var PQ_SECS=540, PQ_HOLD=4*3600*1000, PQ_BUSY=false;
+function pqKey(){ return 'altr_postq_'+String(USER&&USER.id||'x').toUpperCase()+'_'+phtToday(); }
+function pqGet(){ var v=null; try{ v=JSON.parse(localStorage.getItem(pqKey())||'null'); }catch(e){} if(!v || typeof v!=='object') v={}; if(!v.q || typeof v.q!=='object') v.q={}; return v; }
+function pqPut(v){ try{ localStorage.setItem(pqKey(), JSON.stringify(v)); }catch(e){} }
+function pqRunning(){ var w=null; try{ w=wtGet(); }catch(e){} return !!(w && w.lane==='Posting') && DATE===phtToday(); }
+function pqHasOrange(sr){ if(!sr) return false; var n=srcLen(sr); for(var i=0;i<n;i++){ if(cellAt(sr.cells,i)==='2') return true; } return false; }
+function pqList(){
+  var out=[], skip=0; try{ var set=myPostPhones(), map=postingMap(), sm=sourceMap();
+    (STATE.accounts||[]).filter(function(a){ return set[String(a.phone)] && isActiveAcct(a) && !isDown(a.phone); }).sort(sortAcc).forEach(function(a){
+      var k=keyOf(a), r=map[k]; if(r && cellAt(r.cells,0)==='2') return; if(!pqHasOrange(sm[k])){ skip++; return; } out.push({ k:k, a:a }); }); }catch(e){}
+  out.skip=skip; return out;
+}
+function pqState(){
+  var v=pqGet(), L=pqList(), ch=false, live={};
+  L.forEach(function(x){ live[x.k]=1; }); Object.keys(v.q).forEach(function(k){ if(!live[k]){ delete v.q[k]; ch=true; } });
+  var open=L.filter(function(x){ return !v.q[x.k]; }), phs=[], seen={};
+  open.forEach(function(x){ var p=String(x.a.phone); if(!seen[p]){ seen[p]=1; phs.push(p); } });
+  if(!v.ph || !seen[String(v.ph)]){ var np=phs.length?phs[0]:''; if(np!==(v.ph||'')){ v.ph=np; ch=true; } }
+  var mine=open.filter(function(x){ return String(x.a.phone)===String(v.ph); });
+  var cur=mine.filter(function(x){ return x.k===v.k; })[0]||null;
+  if(!cur && mine.length){ cur=mine[0]; v.k=cur.k; v.t=Date.now(); ch=true; }
+  if(!cur && v.k){ v.k=''; ch=true; }
+  if(cur && !pqRunning()){ v.t=Date.now(); ch=true; }   // the 9 minutes only run while the Posting timer is on
+  if(ch) pqPut(v);
+  return { v:v, L:L, open:open, mine:mine, cur:cur, phs:phs, queued:L.filter(function(x){ return v.q[x.k]; }), left:cur?Math.max(0, PQ_SECS-Math.floor((Date.now()-v.t)/1000)):0 };
+}
+function pqQueueCur(){ var st=pqState(); if(!st.cur) return null; var v=st.v, k=st.cur.k; v.q[k]=Date.now(); v.k=''; pqPut(v); try{ wtTick('Posting', k); }catch(_w){} return pqState(); }
+function pqNext(){ if(!pqRunning()){ toast('Start your Posting timer first.'); return; } var st=pqQueueCur(); if(st){ toast(st.cur?('Queued — next: @'+st.cur.a.handle):'Everything on your phones is queued — confirm it as posted.'); } renderView(); }
+function pqDrop(k){ var v=pqGet(); delete v.q[k]; pqPut(v); toast('Taken out of the queue — it is not counted as posted.'); renderView(); }
+function pqPhone(ph){ var v=pqGet(); v.ph=String(ph||''); v.k=''; pqPut(v); renderView(); }
+function pqBar(){
+  try{ if(!USER || isOwner() || !STATE || DATE!==phtToday()) return '';
+    var st=pqState(), nq=st.queued.length, run=pqRunning(); if(!st.cur && !nq) return (st.L.skip?'<div class="banner info"><div style="flex:1"><b>Nothing to queue.</b> '+st.L.skip+' account'+(st.L.skip===1?' has':'s have')+' no sourced (orange) content yet.</div></div>':'');
+    var c=st.cur, low=run && c && st.left<=60;
+    var sel=st.phs.length>1?'<select class="audsel has" title="The phone you are posting on" onchange="pqPhone(this.value)">'+st.phs.map(function(p){ return '<option value="'+esc(p)+'"'+(String(p)===String(st.v.ph)?' selected':'')+'>Phone '+esc(p)+'</option>'; }).join('')+'</select>':'';
+    var chips=nq?'<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;max-height:76px;overflow:auto">'+st.queued.map(function(x){ return '<span class="chip" style="cursor:pointer" title="Queued — click to take it out if it was not posted" onclick="pqDrop(\''+jsq(x.k)+'\')">@'+esc(x.a.handle)+' ×</span>'; }).join('')+'</div>':'';
+    return '<div class="banner nb'+(low?' low':'')+'" id="pq-bar" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><div class="nb-l">Posting queue'+(nq?' · '+nq+' queued':'')+'</div>'+
+      (c?'<b>@'+esc(c.a.handle)+'</b> · Phone '+esc(c.a.phone)+' · '+slotLabel(c.a)+' <span class="muted">· '+st.mine.length+' left on this phone</span>':'<b>Every account on your phones is queued.</b>')+
+      '<div class="muted" style="font-size:12px;margin-top:2px">'+(run?'Post in the order listed. Every 9 minutes the account is queued by itself and the next one starts — no tick needed. When the phone is finished, press Confirm.':'The queue starts with your Posting timer — press Start.')+(st.L.skip?' '+st.L.skip+' without sourced content left out.':'')+'</div>'+chips+'</div>'+
+      sel+(c?'<b class="nb-c" id="pq-clock">'+nbClock(run?st.left:PQ_SECS)+'</b>':'')+
+      (nq?'<button class="btn pri sm" onclick="pqConfirm()">Confirm '+nq+' as posted</button>':'')+
+      (c?'<button class="btn sm sec" onclick="pqNext()">Done — next</button>':'')+'</div>';
+  }catch(e){ return ''; }
+}
+async function pqConfirm(){
+  if(PQ_BUSY) return;
+  if(!(await linkGate('Confirming posts'))) return;
+  PQ_BUSY=true; var ok=0, bad=[];
+  try{
+    try{ await loadState(true); }catch(_l){}
+    var L=pqState().queued.slice();
+    for(var i=0;i<L.length;i++){ var a=L[i].a, k=L[i].k; toast('Confirming '+(i+1)+' of '+L.length+' — @'+a.handle);
+      try{
+        var resp=await apiPost({ action:'post_tick', date:DATE, phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, posted:true, va_code:myName() });
+        if(resp && resp.error){ bad.push('@'+a.handle+' ('+resp.error+')'); continue; }
+        var pr=postingMap()[k]; if(!pr){ pr={ date:DATE, phone:a.phone, user:a.user, acct:a.acct, handle:a.handle, cells:'', num:'' }; STATE.posting.push(pr); }
+        pr.cells=setCellAt(pr.cells,0,'2'); if(resp && resp.num!=null && resp.num!=='') pr.num=String(resp.num); pr.updated_by=myName(); pr.va_code=myName(); pr.updated_at=new Date().toISOString();
+        if(resp && resp.src_cells!=null){ var s2=sourceMap()[k]; if(s2) s2.cells=String(resp.src_cells); }
+        try{ earnSet('T|'+k, EARN_ACCT); }catch(_e){} try{ markDirty(k); }catch(_m){}
+        var v=pqGet(); delete v.q[k]; pqPut(v); ok++;
+      }catch(e){ bad.push('@'+a.handle+' (save failed)'); }
+    }
+  }finally{ PQ_BUSY=false; }
+  try{ if(ok) wtTick('Posting'); }catch(_w){}
+  renderView();
+  toast(ok+' confirmed as posted'+(bad.length?' · '+bad.length+' not saved: '+bad.slice(0,2).join(', '):''));
+}
+setInterval(function(){
+  try{ if(!USER || isOwner() || !STATE || PQ_BUSY || DATE!==phtToday() || !pqRunning()) return;
+    var v=pqGet(); if(!v.k || !v.t) { if(VIEW!=='delivery') pqState(); return; }
+    var gone=Date.now()-v.t, left=PQ_SECS-Math.floor(gone/1000), el=document.getElementById('pq-clock'); if(el) el.textContent=nbClock(Math.max(0,left));
+    if(left>0) return;
+    if(gone > PQ_SECS*1000+3*60000){ v.t=Date.now(); pqPut(v); if(VIEW==='delivery') renderView(); return; }   // the page was asleep: start this account again, do not catch up
+    var st=pqQueueCur(); if(st){ toast(st.cur?('Queued by itself — next: @'+st.cur.a.handle):'Everything on your phones is queued — confirm it as posted.'); }
+    if(VIEW==='delivery') renderView();
+  }catch(e){}
+}, 1000);
 /* ═══ ONE BOX AT A TIME (Dec 29 2026) ═══
    Jeth: "each box is four contents, about 6 minutes … when the 6 minutes are about to stop it should proceed with the next
    target box without them clicking, or give the option what is next — I don't want a lot of skips or stops on their work
