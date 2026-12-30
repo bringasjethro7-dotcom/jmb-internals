@@ -3405,13 +3405,15 @@ function myMonthCard(){
 function repostAccts(){ return (CFG.repost_accts||[]).map(String); }
 function doneList(it){ return String(it.done_accts||'').split('|||').map(function(x){ return x.trim(); }).filter(Boolean); }
 function acctLbl(k){ var a=acctByKey(k); var p=k.split('|'); return a?('@'+a.handle):('P'+p[0]+' U'+p[1]+' A'+p[2]); }
-function reelRepostRow(it){ var rid=String(it.repost_id||''); return (STATE.reposts||[]).filter(function(r){ return (rid&&String(r.id)===rid) || String(r.link||'').trim()===String(it.link||'').trim(); })[0]||null; }
+/* Dec 30: the same reel is often pasted with a different tail (?igsh=…) — compare the reel itself, not the whole link */
+function reelCode(l){ var s=String(l||'').trim(), m=/\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/.exec(s); return m?m[1]:s.replace(/[?#].*$/,'').replace(/\/+$/,''); }
+function reelRepostRow(it){ var rid=String(it.repost_id||''), rc=reelCode(it.link); var L=(STATE.reposts||[]).filter(function(r){ return (rid&&String(r.id)===rid) || (rc && reelCode(r.link)===rc); }); L.sort(function(a,b){ return String(a.date)<String(b.date)?1:-1; }); return L[0]||null; }
 function vReel(){
   var lead=isLead(), all=repostAccts(), mine=lead?null:Object.assign({}, myPostPhones(), mySrcPhones());
   var sched=(STATE.repost_schedule||[]).slice().sort(function(a,b){ return a.date<b.date?1:-1; });
   var todayL=sched.filter(function(x){ return x.date===DATE; }), overdue=sched.filter(function(x){ return x.date<DATE && String(x.status)!=='done' && doneList(x).length<all.length; }).slice(0,5), next=sched.filter(function(x){ return x.date>DATE; }).sort(function(a,b){ return a.date<b.date?-1:1; }).slice(0,3);
-  var schedLinks={}; sched.forEach(function(x){ schedLinks[String(x.link||'').trim()]=1; });
-  var extras=(STATE.reposts||[]).filter(function(r){ return String(r.status||'').toLowerCase()!=='done' && !schedLinks[String(r.link||'').trim()]; });
+  var schedLinks={}; sched.forEach(function(x){ schedLinks[reelCode(x.link)]=1; });
+  var extras=(STATE.reposts||[]).filter(function(r){ return String(r.status||'').toLowerCase()!=='done' && !schedLinks[reelCode(r.link)]; });
   var h=linkBanner()+wtBar('Daily reel')+topBar('Daily <em>reel</em>', 'the client\'s scheduled reel, reposted on the big accounts · one reel a day, extras when asked', lead?'<button class="btn sm sec" onclick="schedModal()">Schedule…</button><button class="btn sm mag" onclick="addRepost()">'+IC.plus+' Extra reel</button>':'');
   if(!all.length) h+='<div class="banner warn">'+IC.phone+'<div><b>No repost accounts set yet.</b> '+(lead?'Settings → Reposts: pick the big accounts the client reposts on, and each day\'s reel gets one tick per account.':'Ask your lead to set the repost accounts in Settings.')+'</div></div>';
   if(!todayL.length) h+='<div class="card pad" style="margin-bottom:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><div class="ch-h" style="margin:0"><b>No reel scheduled for '+esc(fmtD(DATE))+'</b></div><div class="muted">'+(lead?(schedMissing().length?'The client\'s October schedule is built into the page — add it with one click, or paste a newer one with Schedule…':'Paste the client\'s schedule with Schedule… — the day\'s reel then shows here with a tick per account.'):'Nothing to repost today.')+'</div></div>'+(lead&&schedMissing().length?'<button class="btn pri" onclick="schedLoadClient()">Add the October schedule</button>':'')+'</div>';
