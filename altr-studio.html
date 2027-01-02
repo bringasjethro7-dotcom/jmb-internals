@@ -563,6 +563,13 @@ main{color:var(--pg-ink)}
 #intro.out .iwave{opacity:0}
 #intro .iskip{border-color:rgba(194,240,230,.25);background:rgba(194,240,230,.06);color:rgba(194,240,230,.65)}
 @media(prefers-reduced-motion:reduce){ #intro .ilogo{transition:opacity .2s;transform:none} #intro.out{transition:none} }
+
+/* ═══ Jan 2 2027 — promotion report ═══ */
+.rp-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px;border-left:4px solid #ffb020}
+.rp-row{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid rgba(76,54,140,.12)}
+.rp-row:first-child{border-top:0}
+.rp-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#modal #rp-t{min-height:300px}
 </style>
 </head>
 <body>
@@ -1044,7 +1051,7 @@ function audioStats(a){
   (STATE.accounts||[]).forEach(function(x){ if(String(x.audio||'')!==id || !isActiveAcct(x) || isDown(x.phone)) return; covT++; var r=map[keyOf(x)]; if(r&&cellAt(r.cells,0)==='2') cov++;
     var k=keyOf(x); if(!seenK[k]){ seenK[k]=1; posts+=postsOf(x); } });   // posts our team made on this audio today = filled Post 1–4 slots on its accounts (same rule as the client report)
   var rs=(a.start!==undefined && a.start!==null && String(a.start).trim()!=='' && !isNaN(parseInt(a.start,10))) ? { c:parseInt(a.start,10), d:String(a.start_at||''), by:'start' } : null;   // Dec 12: the starting count kept on the promotion row
-  return { cur:cur, gain:cur-base, hist:hist.slice(-20), all:hist, start:(rs||(hist.length?hist[0]:null)), has:(hist.length>0 || String(a.reach==null?'':a.reach).trim()!==''), posts:posts, rank:(a.rank!==undefined&&a.rank!=='')?parseInt(a.rank,10):null, done:String(a.status||'').toLowerCase()==='done', kind:String(a.kind||'full').toLowerCase(), cov:cov, covT:covT };
+  return { cur:cur, gain:cur-base, hist:hist.slice(-20), all:hist, start:(rs||(hist.length?hist[0]:null)), has:(hist.length>0 || String(a.reach==null?'':a.reach).trim()!==''), posts:posts, rank:(a.rank!==undefined&&a.rank!=='')?parseInt(a.rank,10):null, best:bestRank(a), done:String(a.status||'').toLowerCase()==='done', kind:String(a.kind||'full').toLowerCase(), cov:cov, covT:covT };
 }
 function spark(hist){
   if(hist.length<2) return '<svg class="spark" viewBox="0 0 120 36"><line x1="0" y1="30" x2="120" y2="30" stroke="rgba(76,54,140,.1)"/></svg>';
@@ -1351,6 +1358,7 @@ function vPromos(){
   // headline numbers
   var totalReels=live.reduce(function(s,a){ return s+audioStats(a).cur; },0), gain=live.reduce(function(s,a){ return s+audioStats(a).gain; },0);
   h+='<div class="kpis">'+kpi('Reels using our audios',fmtN(totalReels),(gain>=0?'+':'')+fmtN(gain)+' today','var(--ok)')+kpi('Best chart position',charted.length?('#'+charted[0].s.rank):'—',charted.length?esc(charted[0].a.title):'no placements yet','var(--mag2)')+kpi('Posts out today',prog.posts,'of '+prog.postsTarget+' (4 per account) · '+prog.posted+'/'+prog.total+' accounts done','var(--cy)')+kpi('Achieved',done.length,'promotions marked done','var(--ink2)')+'</div>';
+  h+=rpBanner();
   h+=liveBoard();
   if(charted.length){ h+='<div class="sec-h"><b>US trending chart</b><span>placements right now</span><hr></div><div class="row" style="gap:8px;margin-bottom:10px">'+charted.map(function(x){ return '<span class="rank" onclick="editRank(\''+jsq(x.a.id)+'\')">#'+x.s.rank+' · '+esc(x.a.title)+'</span>'; }).join('')+'</div>'; }
   h+='<div class="sec-h"><b>Live promotions</b><span>what the team is pushing right now · click a number to update it · Full = every post, Partial = selected accounts</span><hr></div>';
@@ -1362,10 +1370,10 @@ function vPromos(){
   h+='<div class="sec-h"><b>Daily reel</b><span>the client\'s scheduled reel on the big accounts</span><hr></div><div class="card pad" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="disc" style="width:48px;height:48px;animation:none"></div><div style="flex:1;min-width:200px">'+(tl.length?'<b style="font-family:\'Space Grotesk\',sans-serif;font-size:15px">'+esc(tl[0].note||tl[0].link)+'</b><div class="muted" style="font-size:12px;margin-top:2px">reposted on <b style="color:'+(ra.length&&dn>=ra.length?'var(--ok)':'var(--ink)')+'">'+dn+'/'+(ra.length||'—')+'</b> accounts'+(exN?' · '+exN+' extra reel'+(exN===1?'':'s')+' in progress':'')+'</div>':'<b style="font-family:\'Space Grotesk\',sans-serif;font-size:15px">No reel scheduled today</b><div class="muted" style="font-size:12px;margin-top:2px">'+(exN?exN+' extra reel'+(exN===1?'':'s')+' in progress':'nothing in progress')+'</div>')+'</div><button class="btn sm pri" onclick="go(\'reel\')">Open</button></div>';
   if(done.length){
     // Achievements first: every promotion that charted on the US trending list, best placement on top (Jeth, Oct 5)
-    var charted=done.map(function(a){ return { a:a, s:audioStats(a) }; }).filter(function(x){ return x.s.rank; }).sort(function(x,y){ return x.s.rank-y.s.rank; });
-    var rest=done.filter(function(a){ return !audioStats(a).rank; });
-    h+='<div class="sec-h"><b>Achievements</b><span>'+(charted.length?charted.length+' charted on the US trending list · best #'+charted[0].s.rank:'none charted yet')+' · '+done.length+' promotion'+(done.length===1?'':'s')+' achieved</span><hr></div>';
-    if(charted.length) h+='<div class="hof">'+charted.map(function(x,i){ return '<div class="card hof-c'+(i===0?' top':'')+'"><div class="trophy"><small>US trending</small>#'+x.s.rank+'</div><div class="disc"></div><div class="t"><b title="'+esc(x.a.title)+'">'+esc(x.a.title)+'</b><small>'+fmtN(x.s.cur)+' reels · '+(x.s.kind==='partial'?'Partial':'Full')+(x.a.link?' · <a href="'+esc(x.a.link)+'" target="_blank" rel="noopener">open ↗</a>':'')+'</small></div>'+(isLead()?'<button class="ghost" onclick="promoMenu(\''+jsq(x.a.id)+'\',this)">'+IC.dots+'</button>':'')+'</div>'; }).join('')+'</div>';
+    var charted=done.map(function(a){ return { a:a, s:audioStats(a) }; }).filter(function(x){ return x.s.best; }).sort(function(x,y){ return x.s.best-y.s.best; });
+    var rest=done.filter(function(a){ return !audioStats(a).best; });
+    h+='<div class="sec-h"><b>Achievements</b><span>'+(charted.length?charted.length+' charted on the US trending list · best #'+charted[0].s.best:'none charted yet')+' · '+done.length+' promotion'+(done.length===1?'':'s')+' achieved</span><hr></div>';
+    if(charted.length) h+='<div class="hof">'+charted.map(function(x,i){ return '<div class="card hof-c'+(i===0?' top':'')+'"><div class="trophy"><small>US trending</small>#'+x.s.best+'</div><div class="disc"></div><div class="t"><b title="'+esc(x.a.title)+'">'+esc(x.a.title)+'</b><small>'+fmtN(x.s.cur)+' reels · '+(x.s.kind==='partial'?'Partial':'Full')+(x.a.link?' · <a href="'+esc(x.a.link)+'" target="_blank" rel="noopener">open ↗</a>':'')+'</small>'+rpChip(x.a)+'</div><button class="ghost hx" onclick="promoReport(\''+jsq(x.a.id)+'\')" title="The report for the client">Report</button>'+(isLead()?'<button class="ghost" onclick="promoMenu(\''+jsq(x.a.id)+'\',this)">'+IC.dots+'</button>':'')+'</div>'; }).join('')+'</div>';
     if(rest.length) h+='<div class="ig" style="margin-top:10px">'+rest.map(function(a){ return promoCard(a,audioStats(a),'s4 mini'); }).join('')+'</div>';
   }
   if(lead){ h+='<div class="card pad" style="margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>End of day</b><div class="muted" style="font-size:12px;margin-top:2px">Chart placements, reels gains, reposts and posting completion → the client report. Clears posted cycles from the queue.</div></div><button class="btn pri" onclick="runEOD()">End of day…</button></div>'; }
@@ -1374,8 +1382,8 @@ function vPromos(){
 function promoCard(a,s,cls){
   var lead=isLead();
   return '<div class="card promo '+(cls||'s6')+' '+(s.kind==='partial'?'partial':'')+(s.done?' done':' live')+'"><div class="disc"></div><div class="t">'+(s.done?'':'<div class="livebar"><span class="livepill"><i></i>Live</span><span class="eqz"><i></i><i></i><i></i><i></i><i></i></span><span>promoting now</span></div>')+'<b title="'+esc(a.title)+'">'+esc(a.title||('Audio '+a.id))+'</b><small><span class="chip" style="padding:1px 8px">'+(s.kind==='partial'?'Partial':'Full')+'</span>'+(s.done?'<span class="chip" style="background:rgba(22,163,74,.14);color:var(--ok)">✓ achieved</span>':'')+(a.link?'<a href="'+esc(a.link)+'" target="_blank" rel="noopener">open ↗</a>':'')+
-    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' accounts posted today'+(s.posts?' · '+s.posts+' posts':'')+'</span>':(s.done?'':'<span class="cov">0 posted today · no account is set to this audio</span>'))+'</small>'+discChip(a,s)+
-    '<div class="row" style="margin-top:8px;gap:8px"><span class="rank'+(s.rank?'':' none')+'" onclick="'+(lead?'editRank(\''+jsq(a.id)+'\')':'')+'" title="US trending position">'+(s.rank?'#'+s.rank+' US':'not charting')+'</span>'+'<button class="ghost hx" onclick="promoHistory(\''+jsq(a.id)+'\')" title="Instagram count, day by day">History</button>'+(lead?'<button class="ghost" onclick="promoMenu(\''+jsq(a.id)+'\',this)">'+IC.dots+'</button>':'')+'</div></div>'+
+    (s.covT?'<span class="cov"><span class="pb"><i style="width:'+Math.round(s.cov/s.covT*100)+'%"></i></span>'+s.cov+'/'+s.covT+' accounts posted today'+(s.posts?' · '+s.posts+' posts':'')+'</span>':(s.done?'':'<span class="cov">0 posted today · no account is set to this audio</span>'))+'</small>'+discChip(a,s)+(s.done?rpChip(a):'')+
+    '<div class="row" style="margin-top:8px;gap:8px"><span class="rank'+(s.rank?'':' none')+'" onclick="'+(lead?'editRank(\''+jsq(a.id)+'\')':'')+'" title="US trending position">'+(s.rank?'#'+s.rank+' US':'not charting')+'</span>'+'<button class="ghost hx" onclick="promoHistory(\''+jsq(a.id)+'\')" title="Instagram count, day by day">History</button>'+(s.done?'<button class="ghost hx" onclick="promoReport(\''+jsq(a.id)+'\')" title="The report for the client">Report</button>':'')+(lead?'<button class="ghost" onclick="promoMenu(\''+jsq(a.id)+'\',this)">'+IC.dots+'</button>':'')+'</div></div>'+
     spark(s.hist)+promoNum(a,s)+'</div>';
 }
 /* the number on the right of a promotion card: Instagram's own count, today's change, and how far it has moved since its starting number */
@@ -1446,6 +1454,67 @@ async function setStart(id){
   a.start=n; a.start_at=dv+' 00:00'; renderView();
   apiPost({ action:'audio_save', id:a.id, start:n, start_at:dv }).then(function(d){ if(d&&d.error) toast(d.error); else { toast('Starting count saved: '+n.toLocaleString()+' on '+ccDay(dv)); loadState(true); } }).catch(function(){ toast('Save failed'); });
 }
+/* ══ PROMOTION REPORT (Jan 2 2027, Jeth: "whenever the VA marks the promoted audio as finished, it should generate a report —
+   how many days we promoted it, how many posts in total, and the highest chart it achieved … the VA sends it to the client's
+   group chat before we start another promotion … a different report for each audio") ══
+   The report itself is written by the backend (promo_report) from the same records as the daily report; this page only shows
+   it, copies it, and remembers that it was sent. */
+function rpReady(){ return String(BE_VER||'')>='2027-01-02-report'; }
+function bestRank(a){ var b=parseInt(a&&a.best_rank,10), r=parseInt(a&&a.rank,10), o=null; if(!isNaN(b)&&b>0) o=b; if(!isNaN(r)&&r>0&&(o===null||r<o)) o=r; return o; }
+function rpPending(){ if(!rpReady()) return []; return (STATE.audios||[]).filter(function(a){ return String(a.status||'').toLowerCase()==='done' && String(a.ended_at||'').trim()!=='' && String(a.report_at||'').trim()===''; }); }
+function rpDay(v){ v=String(v||'').trim(); var m=v.match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return v; return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(m[2],10)-1]+' '+parseInt(m[3],10); }
+function rpChip(a){
+  if(!rpReady() || String(a.status||'').toLowerCase()!=='done') return '';
+  if(String(a.report_at||'').trim()) return '<div><span class="dgap ok" onclick="promoReport(\''+jsq(a.id)+'\')" title="Open the report">Report sent to the client · '+esc(rpDay(a.report_at))+'</span></div>';
+  if(String(a.ended_at||'').trim()) return '<div><span class="dgap" onclick="promoReport(\''+jsq(a.id)+'\')" title="Open the report, copy it and send it to the client group chat">Report not sent yet · open it</span></div>';
+  return '';
+}
+function rpBanner(){
+  var p=rpPending(); if(!p.length) return '';
+  return '<div class="card pad rp-bar"><div style="flex:1;min-width:220px"><b>'+(p.length===1?'A promotion report is waiting':p.length+' promotion reports are waiting')+'</b><div class="muted" style="font-size:12px;margin-top:2px">Send '+(p.length===1?'it':'each one')+' to the client group chat before the next promotion starts.</div></div>'+
+    p.map(function(a){ return '<button class="btn pri sm" onclick="promoReport(\''+jsq(a.id)+'\')">'+esc(a.title||('Audio '+a.id))+' — open report</button>'; }).join('')+'</div>';
+}
+function rpGate(list){
+  openModal('<div class="md-h"><h3>Send the promotion report first</h3><p>'+(list.length===1?'A finished promotion has a report':'Finished promotions have reports')+' that the client has not received yet. Send '+(list.length===1?'it':'them')+' to the client group chat, mark '+(list.length===1?'it':'them')+' as sent, then add the new promotion.</p></div><div class="md-b">'+
+    list.map(function(a){ return '<div class="rp-row"><b>'+esc(a.title||('Audio '+a.id))+'</b><span class="muted">finished '+esc(rpDay(a.ended_at))+'</span><button class="btn pri sm" onclick="promoReport(\''+jsq(a.id)+'\')">Open report</button></div>'; }).join('')+
+    '</div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Close</button></div>');
+}
+async function finishPromo(id){
+  closeMenus(); var a=audioById(id); if(!a) return;
+  if(!rpReady()){ setPromo(id,{ status:'done' }); toast('Marked achieved. The promotion report needs the new Studio backend (2027-01-02-report).'); return; }
+  if(!(await confirmBox('Finish this promotion?', '<b>'+esc(a.title||('Audio '+a.id))+'</b> is marked finished and its report is written for the client: the days we promoted it, the posts our team made, the Instagram count and its best chart position. Check the Instagram count and the chart position are up to date first. Send the report to the client group chat before the next promotion starts.', 'Finish and open the report'))) return;
+  toast('Finishing the promotion…');
+  try{
+    var d=await apiPost({ action:'audio_save', id:id, status:'done', date:DATE });
+    if(d&&d.error){ toast(d.error); return; }
+    a.status='done'; if(!a.ended_at) a.ended_at=DATE+' 00:00'; renderView();
+    try{ loadState(true); }catch(_e){}
+    promoReport(id);
+  }catch(e){ toast('Could not finish the promotion — network error. Try again.'); }
+}
+async function promoReport(id){
+  var a=audioById(id); if(!a) return;
+  if(!rpReady()){ toast('The promotion report needs the new Studio backend (2027-01-02-report). Deploy it first.'); return; }
+  var ttl=esc(a.title||('Audio '+a.id));
+  openModal('<div class="md-h"><h3>Promotion report — '+ttl+'</h3><p>Writing the report…</p></div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Close</button></div>');
+  var r=null; try{ r=await apiPost({ action:'promo_report', id:id, date:DATE }); }catch(e){ r=null; }
+  if(!$('modal').classList.contains('on')) return;   // closed while it was loading
+  if(!r || !r.ok){ openModal('<div class="md-h"><h3>Promotion report — '+ttl+'</h3><p>Could not write the report: '+esc((r&&r.error)||'no reply from the server')+'. Try again.</p></div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Close</button><button class="btn pri" onclick="promoReport(\''+jsq(id)+'\')">Try again</button></div>'); return; }
+  var sent=String(r.report_at||a.report_at||'').trim(), fin=!!r.done;
+  openModal('<div class="md-h"><h3>Promotion report — '+ttl+'</h3><p>'+(fin?'Copy this and send it to the client group chat, then mark it as sent.':'This promotion is still live — the numbers below are as of now. Finish the promotion to close its report.')+
+      (sent?' <b style="color:var(--ok)">Marked as sent on '+esc(rpDay(sent))+'.</b>':'')+'</p></div>'+
+    '<div class="md-b"><textarea class="ta" id="rp-t" readonly>'+esc(r.message||'')+'</textarea>'+
+      '<p class="muted" style="font-size:11.5px;margin-top:10px">Days promoted = the days our team posted on this audio. Posts = the filled Post 1–4 slots on the accounts set to it. Instagram = the count on the audio page as typed in at the count checks. Chart = the best US trending position entered in the tool.</p></div>'+
+    '<div class="md-f"><button class="btn sec" onclick="closeModal(false)">Close</button>'+
+      (fin?(sent?'<button class="btn sec" onclick="rpSent(\''+jsq(id)+'\',0)">Not sent after all</button>':'<button class="btn sec" onclick="rpSent(\''+jsq(id)+'\',1)">Mark as sent</button>'):'')+
+      '<button class="btn pri" onclick="copyText(\'rp-t\')">'+IC.copy+' Copy report</button></div>');
+  try{ $('modal').classList.add('wide'); }catch(e){}
+}
+function rpSent(id, v){
+  var a=audioById(id); if(!a) return;
+  a.report_at=v?(DATE+' 00:00'):''; closeModal(false); renderView();
+  apiPost({ action:'audio_save', id:id, report_sent:(v?1:0) }).then(function(d){ if(d&&d.error) toast(d.error); else { toast(v?'Report marked as sent':'Report marked as not sent'); try{ loadState(true); }catch(_e){} } }).catch(function(){ toast('Save failed'); });
+}
 function audioById(id){ return (STATE.audios||[]).filter(function(a){ return String(a.id)===String(id); })[0]||null; }
 function parseLoose(v){ v=String(v||'').trim().replace(/,/g,''); var m=v.match(/^([\d.]+)\s*([kKmM])?$/); if(!m) return NaN; var n=parseFloat(m[1]); if(m[2]){ n*=(m[2].toLowerCase()==='k'?1e3:1e6); } return Math.round(n); }
 async function editCount(id){ var a=audioById(id); if(!a) return; var s0=audioStats(a); var v=await askText((s0.has?'Reels using "':'Starting count for "')+a.title+'"', (s0.has?'':'This is the first count for this audio, so it is saved as its starting number. ')+'The number Instagram shows on the audio page. 2.3K and 1.2M are fine.', String(a.reach||'')); if(v===null) return; var n=parseLoose(v); if(isNaN(n)){ toast('Enter a number'); return; } a.reach=n; STATE.audio_history=(STATE.audio_history||[]).concat([{ audio_id:a.id, date:ccStamp(), count:n, by:myName() }]); paintTabs(); renderView(); apiPost({ action:'audio_save', id:a.id, reach:n, check:1 }).then(function(d){ if(d&&d.error) toast(d.error); else toast(s0.has?'Saved':'Starting count saved'); }).catch(function(){ toast('Save failed'); }); }
@@ -1453,13 +1522,14 @@ async function editRank(id){ var a=audioById(id); if(!a) return; var v=await ask
 function promoMenu(id, btn){
   closeMenus(); var a=audioById(id); if(!a) return;
   var m=document.createElement('div'); m.className='menu'; m.id='pmenu'; var done=String(a.status||'').toLowerCase()==='done';
-  m.innerHTML='<button onclick="setPromo(\''+jsq(id)+'\',{status:\''+(done?'progress':'done')+'\'})">'+(done?'↺ Back in progress':'✓ Mark achieved')+'</button><button onclick="setPromo(\''+jsq(id)+'\',{kind:\''+(String(a.kind||'full').toLowerCase()==='partial'?'full':'partial')+'\'})">⇄ Switch to '+(String(a.kind||'full').toLowerCase()==='partial'?'Full':'Partial')+'</button><button onclick="renamePromo(\''+jsq(id)+'\')">✎ Rename / link</button><button onclick="setStart(\''+jsq(id)+'\')">Set starting count</button>'+(isOwner()?'<button style="color:#be123c" onclick="delPromo(\''+jsq(id)+'\')">Delete</button>':'');
+  m.innerHTML=(done?'<button onclick="setPromo(\''+jsq(id)+'\',{status:\'progress\'})">↺ Back in progress</button><button onclick="closeMenus();promoReport(\''+jsq(id)+'\')">Report for the client</button>':'<button onclick="finishPromo(\''+jsq(id)+'\')">✓ Finish promotion + report</button>')+'<button onclick="setPromo(\''+jsq(id)+'\',{kind:\''+(String(a.kind||'full').toLowerCase()==='partial'?'full':'partial')+'\'})">⇄ Switch to '+(String(a.kind||'full').toLowerCase()==='partial'?'Full':'Partial')+'</button><button onclick="renamePromo(\''+jsq(id)+'\')">✎ Rename / link</button><button onclick="setStart(\''+jsq(id)+'\')">Set starting count</button>'+(isOwner()?'<button style="color:#be123c" onclick="delPromo(\''+jsq(id)+'\')">Delete</button>':'');
   btn.parentNode.style.position='relative'; btn.parentNode.appendChild(m); setTimeout(function(){ document.addEventListener('click', closeMenus, { once:true }); },0);
 }
 function setPromo(id, patch){ var a=audioById(id); if(!a) return; Object.assign(a, patch); renderView(); apiPost(Object.assign({ action:'audio_save', id:id }, patch)).then(function(d){ if(d&&d.error) toast(d.error); else toast('Saved'); }).catch(function(){ toast('Save failed'); }); }
 async function renamePromo(id){ var a=audioById(id); if(!a) return; var t=await askText('Title', 'Song / audio title as the client knows it.', a.title||''); if(t===null) return; var l=await askText('Instagram audio link', 'Optional.', a.link||''); if(l===null) return; setPromo(id, { title:t, link:l }); }
 async function delPromo(id){ var a=audioById(id); if(!a) return; if(!(await confirmBox('Delete "'+a.title+'"?', 'Its history points go too.', 'Delete', true))) return; STATE.audios=STATE.audios.filter(function(x){ return String(x.id)!==String(id); }); renderView(); apiPost({ action:'audio_del', id:id }).then(function(d){ if(d&&d.error) toast(d.error); }).catch(function(){ toast('Failed'); }); }
 async function addPromo(){
+  var _pend=rpPending(); if(_pend.length){ rpGate(_pend); return; }   // Jan 2 2027 (Jeth): the finished promotion's report goes to the client before the next one starts
   openModal('<div class="md-h"><h3>New promotion</h3><p>A promoted audio the team posts reels on. Type the number Instagram shows on the audio page right now — it is saved as the <b>starting number</b>, so its growth can be followed from here.</p></div><div class="md-b"><div class="fld"><label>Audio / song title</label><input id="ap-t" placeholder="e.g. Espresso — Sabrina Carpenter"></div><div class="fld"><label>Instagram audio link (optional)</label><input id="ap-l" placeholder="https://www.instagram.com/reels/audio/…"></div><div class="fld"><label>Reels on this audio right now — starting number</label><input id="ap-c" inputmode="decimal" placeholder="e.g. 1,250 or 2.3K · type 0 if it has none yet"></div><div class="fld"><label>Type</label><div class="seg"><button class="on" onclick="this.parentNode.querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\');window.AP_K=\'full\'">Full — every account posts it</button><button onclick="this.parentNode.querySelectorAll(\'button\').forEach(function(b){b.classList.remove(\'on\')});this.classList.add(\'on\');window.AP_K=\'partial\'">Partial — selected accounts</button></div></div></div><div class="md-f"><button class="btn sec" onclick="closeModal(false)">Cancel</button><button class="btn mag" onclick="saveNewPromo()">Add promotion</button></div>');
   window.AP_K='full';
 }
