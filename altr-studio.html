@@ -570,6 +570,7 @@ main{color:var(--pg-ink)}
 .rp-row:first-child{border-top:0}
 .rp-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #modal #rp-t{min-height:300px}
+.menu.float{position:fixed;right:auto;left:0;top:0;z-index:110;max-height:calc(100vh - 16px);overflow:auto}
 .ghost.rpb{font-size:11px;font-weight:800;padding:3px 10px;width:auto;height:auto;white-space:nowrap;border:1px solid rgba(109,40,217,.35);color:#6d28d9;background:rgba(109,40,217,.07);border-radius:999px}
 .ghost.rpb:hover{background:rgba(109,40,217,.14)}
 .ghost.rpb.fin{border-color:#6d28d9;background:#6d28d9;color:#fff}
@@ -1527,7 +1528,7 @@ function promoMenu(id, btn){
   closeMenus(); var a=audioById(id); if(!a) return;
   var m=document.createElement('div'); m.className='menu'; m.id='pmenu'; var done=String(a.status||'').toLowerCase()==='done';
   m.innerHTML=(done?'<button onclick="setPromo(\''+jsq(id)+'\',{status:\'progress\'})">↺ Back in progress</button><button onclick="closeMenus();promoReport(\''+jsq(id)+'\')">Report for the client</button>':'<button onclick="finishPromo(\''+jsq(id)+'\')">✓ Finish promotion + report</button>')+'<button onclick="setPromo(\''+jsq(id)+'\',{kind:\''+(String(a.kind||'full').toLowerCase()==='partial'?'full':'partial')+'\'})">⇄ Switch to '+(String(a.kind||'full').toLowerCase()==='partial'?'Full':'Partial')+'</button><button onclick="renamePromo(\''+jsq(id)+'\')">✎ Rename / link</button><button onclick="setStart(\''+jsq(id)+'\')">Set starting count</button>'+(isOwner()?'<button style="color:#be123c" onclick="delPromo(\''+jsq(id)+'\')">Delete</button>':'');
-  btn.parentNode.style.position='relative'; btn.parentNode.appendChild(m); setTimeout(function(){ document.addEventListener('click', closeMenus, { once:true }); },0);
+  menuPlace(m, btn);
 }
 function setPromo(id, patch){ var a=audioById(id); if(!a) return; Object.assign(a, patch); renderView(); apiPost(Object.assign({ action:'audio_save', id:id }, patch)).then(function(d){ if(d&&d.error) toast(d.error); else toast('Saved'); }).catch(function(){ toast('Save failed'); }); }
 async function renamePromo(id){ var a=audioById(id); if(!a) return; var t=await askText('Title', 'Song / audio title as the client knows it.', a.title||''); if(t===null) return; var l=await askText('Instagram audio link', 'Optional.', a.link||''); if(l===null) return; setPromo(id, { title:t, link:l }); }
@@ -1716,9 +1717,19 @@ function phoneCard(p){
 function phoneMenu(ph, btn){
   closeMenus(); var m=document.createElement('div'); m.className='menu'; m.id='pmenu'; var st=phoneStatus(ph);
   m.innerHTML=(st!=='hold'?'<button onclick="holdPhone(\''+jsq(ph)+'\')">'+IC.hold+' Put on hold…</button>':'<button onclick="setPhone(\''+jsq(ph)+'\',\'connected\')">'+IC.check+' Take off hold → connected</button>')+'<button onclick="setPhone(\''+jsq(ph)+'\',\'issue\',true)">⚠ Note an issue…</button><button onclick="setPhone(\''+jsq(ph)+'\',\'connected\')">● Connected</button><button onclick="setPhone(\''+jsq(ph)+'\',\'disconnected\')">● Disconnected</button>';
-  btn.parentNode.style.position='relative'; btn.parentNode.appendChild(m); setTimeout(function(){ document.addEventListener('click', closeMenus, { once:true }); },0);
+  menuPlace(m, btn);
 }
 function closeMenus(){ var m=$('pmenu'); if(m) m.remove(); }
+/* Jan 2 2027 (Jeth: "when pressed it shows a bar but hidden below the card"): the ··· menu used to open INSIDE its card, and the
+   card cuts off anything past its own edge — so most of the menu could not be seen. It now floats above the page, just under
+   the button (above it when there is no room below), and closes on the next click, scroll or resize. */
+function menuPlace(m, btn){
+  m.classList.add('float'); document.body.appendChild(m);
+  try{ var r=btn.getBoundingClientRect(), mw=m.offsetWidth||220, mh=m.offsetHeight||200, vw=window.innerWidth, vh=window.innerHeight;
+    var left=Math.max(8, Math.min(r.right-mw, vw-mw-8)), top=(r.bottom+6+mh>vh-8 && r.top-6-mh>8) ? (r.top-6-mh) : (r.bottom+6);
+    m.style.left=Math.round(left)+'px'; m.style.top=Math.round(top)+'px'; }catch(e){}
+  setTimeout(function(){ document.addEventListener('click', closeMenus, { once:true }); window.addEventListener('scroll', closeMenus, { once:true, capture:true }); window.addEventListener('resize', closeMenus, { once:true }); },0);
+}
 async function cyclePhone(ph){ var cyc=['connected','disconnected','issue'], st=phoneStatus(ph); if(st==='hold'){ toast('Phone '+ph+' is on hold — use ⋯ to take it off hold.'); return; } await setPhone(ph, cyc[(cyc.indexOf(st)+1)%cyc.length]); }
 async function holdPhone(ph){ var why=await askText('Put Phone '+ph+' on hold', 'Its accounts leave today\'s targets, auto-assign and the End-of-Day report until it is taken off hold. The reason shows on the phone and in the report.', 'e.g. sent for repair'); if(why===null) return; await setPhone(ph,'hold',false,why); }
 async function setPhone(ph, st, askWhy, reason){
